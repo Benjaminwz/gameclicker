@@ -1,0 +1,10 @@
+{
+  "name": "gsat-science",
+  "private": true,
+  "description": "學測自然考科複習遊戲。不需要安裝任何套件；這個檔案只是告訴 Node 用 ES modules 執行測試。",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/run.js",
+    "start": "python serve.py 8100"
+  }
+}

@@ -1,0 +1,68 @@
+// ui/app.js：把地圖、上課、學測練習、錯題本串起來。網址的 # 決定看哪一頁：
+//   #/map              學習地圖
+//   #/learn/P3-1       上課
+//   #/practice/P3-1    學測練習
+//   #/review           錯題本
+
+import { load, save } from './storage.js';
+import { setupInstall } from './install.js';
+import { MapView } from './map.js';
+import { LessonPlayer } from './lesson.js';
+import { PracticePlayer } from './practice.js';
+import { ReviewView } from './review.js';
+import { PRACTICE_LESSONS } from '../content/index.js';
+
+const $ = (id) => document.getElementById(id);
+setupInstall($('btn-install'), $('offline-badge'));
+
+const state = load();
+const persist = () => save(state);
+const root = $('view');
+const go = (h) => { location.hash = h; };
+
+const views = {
+  map: new MapView(root, { state, save: persist }),
+  learn: new LessonPlayer(root, { state, save: persist, go }),
+  practice: new PracticePlayer(root, { state, save: persist, go, onScore: renderStars }),
+  review: new ReviewView(root, { state }),
+};
+let current = null;
+
+function renderStars() {
+  const total = PRACTICE_LESSONS.reduce((n, l) => n + (state.practice[l.id]?.best?.stars ?? 0), 0);
+  $('star-total').textContent = `★ ${total} / ${PRACTICE_LESSONS.length * 3}`;
+  $('star-total').title = '每一份學測練習最多三顆星：★ 得分率 ≥ 50%、★★ ≥ 80%、★★★ 滿分';
+}
+
+/** 學測倒數。日期是新聞轉述的大考中心公告（116/1/22 起），請以 116 簡章為準。 */
+function renderCountdown() {
+  const exam = new Date(2027, 0, 22); // 本地時間 2027-01-22
+  const now = new Date();
+  const days = Math.ceil((exam - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+  const box = $('countdown');
+  if (days > 0) {
+    box.textContent = `距離學測 ${days} 天`;
+    box.title = '116 學測：2027/1/22（五）起（新聞轉述大考中心公告，請以 116 簡章為準）';
+  } else box.textContent = '';
+}
+
+function route() {
+  const h = location.hash || state.lastRoute || '#/map';
+  let m;
+  let name = 'map', arg = null;
+  if ((m = h.match(/^#\/learn\/([\w-]+)/))) { name = 'learn'; arg = m[1]; }
+  else if ((m = h.match(/^#\/practice\/([\w-]+)/))) { name = 'practice'; arg = m[1]; }
+  else if (h.startsWith('#/review')) name = 'review';
+  if (current && current !== views[name]) current.leave();
+  else current?.leave();
+  current = views[name];
+  current.show(arg);
+  for (const a of document.querySelectorAll('.nav a')) a.setAttribute('aria-current', String(a.dataset.view === name || (name === 'learn' && a.dataset.view === 'map')));
+  state.lastRoute = h;
+  persist();
+  renderStars();
+}
+
+window.addEventListener('hashchange', route);
+renderCountdown();
+route();
