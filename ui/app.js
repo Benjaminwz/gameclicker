@@ -24,7 +24,7 @@ const views = {
   map: new MapView(root, { state, save: persist }),
   learn: new LessonPlayer(root, { state, save: persist, go }),
   practice: new PracticePlayer(root, { state, save: persist, go, onScore: renderStars }),
-  review: new ReviewView(root, { state }),
+  review: new ReviewView(root, { state, save: persist, onChange: () => renderStars() }),
 };
 let current = null;
 

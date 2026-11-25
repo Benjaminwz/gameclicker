@@ -5,7 +5,7 @@
 // 進度存在 localStorage，App 和用瀏覽器開 http://localhost:8100 是同一份（同一個網址）。
 // 所有動作都包在 try/catch：瀏覽器不支援時，遊戲照樣能玩，只是不能安裝。
 
-const CACHE = 'gsat-science-v1'; // 要和 sw.js 一樣
+const CACHE = 'gsat-science-v2'; // 要和 sw.js 一樣
 
 /** 把這次載入用到的所有檔案（所有 .js 模組、css、圖示）存進快取，離線時才有東西可用。 */
 async function cacheLoadedFiles() {
@@ -44,7 +44,16 @@ export function setupInstall(button, badge) {
   // 3) 安裝按鈕：Chrome / Edge 判斷「可以安裝」時才會觸發 beforeinstallprompt
   let deferred = null;
   const standalone = window.matchMedia?.('(display-mode: standalone)').matches;
-  if (standalone || !button) return;
+  if (standalone || navigator.standalone || !button) return;
+
+  // iPhone / iPad 的 Safari 沒有 beforeinstallprompt，只能從「分享」選單加入主畫面，所以改成顯示說明
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios) {
+    button.textContent = '⬇ 加到主畫面';
+    button.classList.remove('hidden');
+    button.addEventListener('click', () => alert('在 Safari 下方按「分享」（方框加向上箭頭）→「加入主畫面」。\n之後從主畫面打開，沒網路也能玩。'));
+    return;
+  }
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferred = e;

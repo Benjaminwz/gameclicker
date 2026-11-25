@@ -239,8 +239,17 @@ a.lesson-card:hover { border-color: var(--accent); box-shadow: 0 1px 0 var(--acc
 .exam-box ul { margin: 0; padding-left: 20px; font-size: 14px; }
 .exam-box .trap::marker { content: "⚠ "; color: var(--warn); }
 
-.step { display: grid; grid-template-columns: minmax(280px, 400px) minmax(0, 1fr); gap: 20px; align-items: start; }
-@media (max-width: 960px) { .step { grid-template-columns: 1fr; } }
+/* 「試試看」是獨立的格子：桌機放在說明下面；手機放在動畫下面，才不會叫人去操作一個還在畫面外的東西 */
+.step {
+  display: grid; grid-template-columns: minmax(280px, 400px) minmax(0, 1fr); gap: 12px 20px; align-items: start;
+  grid-template-areas: "text stage" "try stage" ". stage"; grid-template-rows: auto auto 1fr;
+}
+.step-text { grid-area: text; }
+.step > .try { grid-area: try; margin-top: 0; }
+.step > .stage { grid-area: stage; }
+@media (max-width: 960px) {
+  .step { grid-template-columns: 1fr; grid-template-areas: "text" "stage" "try"; grid-template-rows: auto; }
+}
 .step-text { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
 .step-count { font-size: 12px; color: var(--muted); letter-spacing: 0.05em; }
 .step-text h2 { font-size: 18px; margin: 4px 0 8px; }
@@ -252,7 +261,7 @@ a.lesson-card:hover { border-color: var(--accent); box-shadow: 0 1px 0 var(--acc
   display: flex; flex-direction: column; gap: 8px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
 }
-.widget-canvas { display: block; width: 100%; border-radius: 10px; border: 1px solid var(--border); touch-action: none; }
+.widget-canvas { display: block; width: 100%; border-radius: 10px; border: 1px solid var(--border); touch-action: manipulation; }
 .lesson-nav { display: flex; gap: 10px; margin-top: 16px; }
 .spacer { flex: 1; }
 
@@ -263,6 +272,13 @@ a.lesson-card:hover { border-color: var(--accent); box-shadow: 0 1px 0 var(--acc
 .ctl-out { min-width: 96px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ctl.toggle { gap: 6px; cursor: pointer; }
 .ctl.toggle input { accent-color: var(--accent); width: 16px; height: 16px; }
+@media (max-width: 600px) {
+  .ctl { flex-wrap: nowrap; }
+  .ctl-name { min-width: 0; flex: 0 0 auto; max-width: 30%; }
+  .ctl input[type="range"] { min-width: 0; }
+  .ctl-out { min-width: 64px; flex: 0 0 auto; }
+  .ctl.toggle, .ctl:has(.seg) { flex-wrap: wrap; }
+}
 .ctl-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
 .seg-btn {
@@ -352,3 +368,8 @@ a.lesson-card:hover { border-color: var(--accent); box-shadow: 0 1px 0 var(--acc
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; }
 }
+
+/* 進度搬家 */
+.transfer { margin-top: 24px; display: flex; flex-direction: column; gap: 10px; }
+.transfer h2 { margin: 0; font-size: 17px; }
+.code-box { width: 100%; box-sizing: border-box; font: 12px var(--mono); padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); resize: vertical; }

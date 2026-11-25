@@ -6,7 +6,7 @@
 // 這個檔案要放在最外層資料夾，才管得到所有子資料夾（service worker 只管「自己所在的資料夾以下」）。
 // 所有課程模組都在開頭就 import，所以「打開一次」就會全部經過這裡、全部存進快取（另見 ui/install.js）。
 
-const CACHE = 'gsat-science-v1';
+const CACHE = 'gsat-science-v2';
 const SHELL = ['./', 'index.html', 'ui/style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
