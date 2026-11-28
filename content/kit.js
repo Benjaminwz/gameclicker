@@ -24,7 +24,7 @@ export function liveText(box) {
  * series: [{ fn: x → y, color: 'var(--wave)', label, dash }]
  */
 export function svgPlot({ w = 420, h = 200, xmin, xmax, ymin, ymax, series, xticks = [], yticks = [], xlabel = '', ylabel = '', title = '', fmtX = String, fmtY = String, n = 400 }) {
-  const L = 46, R = 14, T = title ? 26 : 12, B = 34;
+  const L = 46, R = 14, T = title ? (ylabel ? 40 : 26) : (ylabel ? 22 : 12), B = 34; // 標題和縱軸名稱各佔一行，不重疊
   const X = (x) => L + ((x - xmin) / (xmax - xmin)) * (w - L - R);
   const Y = (y) => T + ((ymax - y) / (ymax - ymin)) * (h - T - B);
   const parts = [`<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${title || ylabel}" style="font: 12px var(--font); color: var(--text)">`];
@@ -34,9 +34,14 @@ export function svgPlot({ w = 420, h = 200, xmin, xmax, ymin, ymax, series, xtic
   if (ymin < 0 && ymax > 0) parts.push(`<line x1="${L}" x2="${w - R}" y1="${Y(0)}" y2="${Y(0)}" style="stroke: var(--text-2)"/>`);
   parts.push(`<line x1="${L}" x2="${L}" y1="${T}" y2="${h - B}" style="stroke: var(--text-2)"/>`);
   for (const s of series) {
-    const pts = [];
-    for (let i = 0; i <= n; i++) { const x = xmin + ((xmax - xmin) * i) / n; pts.push(`${X(x).toFixed(1)},${Y(Math.max(ymin, Math.min(ymax, s.fn(x)))).toFixed(1)}`); }
-    parts.push(`<polyline fill="none" points="${pts.join(' ')}" style="stroke: ${s.color || 'var(--wave)'}; stroke-width: 2; ${s.dash ? 'stroke-dasharray: 5 4;' : ''}"/>`);
+    // 函數在某點沒有定義（例如庫侖力在 r = 0）時，把線斷開，不要硬連過去
+    const runs = [[]];
+    for (let i = 0; i <= n; i++) {
+      const x = xmin + ((xmax - xmin) * i) / n, y = s.fn(x);
+      if (!Number.isFinite(y)) { if (runs[runs.length - 1].length) runs.push([]); continue; }
+      runs[runs.length - 1].push(`${X(x).toFixed(1)},${Y(Math.max(ymin, Math.min(ymax, y))).toFixed(1)}`);
+    }
+    for (const pts of runs.filter((r) => r.length > 1)) parts.push(`<polyline fill="none" points="${pts.join(' ')}" style="stroke: ${s.color || 'var(--wave)'}; stroke-width: 2; ${s.dash ? 'stroke-dasharray: 5 4;' : ''}"/>`);
     if (s.label) parts.push(`<text x="${X(s.labelAt ?? xmax) - 4}" y="${Y(s.fn(s.labelAt ?? xmax)) - 6}" text-anchor="end" style="fill: ${s.color || 'var(--wave)'}; font-weight: 700">${s.label}</text>`);
   }
   if (xlabel) parts.push(`<text x="${w - R}" y="${h - 4}" text-anchor="end" style="fill: var(--text-2)">${xlabel}</text>`);

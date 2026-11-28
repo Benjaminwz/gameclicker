@@ -49,7 +49,7 @@ export class PracticePlayer {
   show(id) {
     this.leave();
     const lesson = LESSONS.get(id);
-    if (!lesson?.practice) { this.go('#/map'); return; }
+    if (!lesson?.practice) { this.go('#map'); return; }
     this.lesson = lesson;
     this.ps = practiceState(this.state, id);
     this.views = [];
@@ -86,7 +86,7 @@ export class PracticePlayer {
     this.root.replaceChildren(
       el('div', { class: 'practice' },
         el('div', { class: 'lesson-head' },
-          el('a', { class: 'btn small ghost', href: `#/learn/${lesson.id}` }, `← 回 ${lesson.id} 上課`),
+          el('a', { class: 'btn small ghost', href: `#learn-${lesson.id}` }, `← 回 ${lesson.id} 上課`),
           el('h1', { class: 'lesson-title' }, el('span', { class: 'lid' }, lesson.id), `學測練習：${lesson.title}`)),
         el('div', { class: 'card paper-rules' },
           el('b', {}, `共 ${nItems} 題、滿分 ${pts(max)} 分。`), ' 格式照 114 學測自然試題本：選擇題每題 2 分。',
@@ -249,8 +249,8 @@ export class PracticePlayer {
       el('span', { class: 'small muted' }, `得分率 ${Math.round((score / max) * 100)}%（★ ≥ 50%、★★ ≥ 80%、★★★ 滿分）`),
       el('div', { class: 'spacer' }),
       el('button', { class: 'btn', onclick: () => this.show(this.lesson.id) }, '再做一次'),
-      el('a', { class: 'btn', href: '#/review' }, '錯題本'),
-      next ? el('a', { class: 'btn primary', href: `#/learn/${next.id}` }, `下一課 ${next.id} →`) : el('a', { class: 'btn primary', href: '#/map' }, '回地圖'));
+      el('a', { class: 'btn', href: '#review' }, '錯題本'),
+      next ? el('a', { class: 'btn primary', href: `#learn-${next.id}` }, `下一課 ${next.id} →`) : el('a', { class: 'btn primary', href: '#map' }, '回地圖'));
     if (first) this.totalBox.scrollIntoView?.({ block: 'nearest' });
   }
 }

@@ -38,8 +38,8 @@ export class ReviewView {
       blocks.push(el('section', { class: 'card' },
         el('div', { class: 'unit-head' },
           el('h2', {}, `${l.id} ${l.title}`),
-          el('a', { class: 'btn small primary', href: `#/practice/${l.id}` }, '重做這份練習'),
-          el('a', { class: 'btn small', href: `#/learn/${l.id}` }, '回去看動畫')),
+          el('a', { class: 'btn small primary', href: `#practice-${l.id}` }, '重做這份練習'),
+          el('a', { class: 'btn small', href: `#learn-${l.id}` }, '回去看動畫')),
         el('ul', {}, items.map((it) => el('li', { class: 'review-item' },
           el('b', {}, `第 ${it.no} 題${it.stem ? `（題組：${it.stem}）` : ''}　`),
           el('span', { class: 'q-text' }, plain(it.q).slice(0, 90) + (plain(it.q).length > 90 ? '…' : '')))))));
@@ -50,13 +50,14 @@ export class ReviewView {
           el('h1', {}, '錯題本'),
           el('p', {}, total ? `目前有 ${total} 題還沒拿滿分。重做那份練習、拿到滿分，它就會從這裡消失。` : '目前沒有錯題。做完任何一份學測練習，沒拿滿分的題目會列在這裡。')),
         ...blocks,
-        el('a', { class: 'btn', href: '#/map' }, '回地圖'),
+        el('a', { class: 'btn', href: '#map' }, '回地圖'),
         this._transfer()));
   }
 
   /** 進度搬家：手機、平板、電腦各自存進度，用一串「進度碼」互相搬。 */
   _transfer() {
     const msg = el('p', { class: 'small', role: 'status' });
+    const ask = el('div', { class: 'ctl-row confirm-row' });
     const box = el('textarea', { class: 'code-box', rows: 3, spellcheck: 'false', 'aria-label': '進度碼', placeholder: '在另一台裝置按「複製進度碼」，貼到這裡' });
     const copy = el('button', { class: 'btn', onclick: async () => {
       const code = exportCode(this.state);
@@ -67,17 +68,23 @@ export class ReviewView {
     const load = el('button', { class: 'btn primary', onclick: () => {
       const next = importCode(box.value);
       if (!next) { msg.textContent = '看不懂這串進度碼，請確認有完整複製（開頭是 GSAT1:）。'; return; }
-      if (!confirm('讀入後，這台裝置目前的進度會被取代。確定嗎？')) return;
-      replaceState(this.state, next);
-      this.save();
-      this.onChange?.();
-      this.show();
-      this.root.querySelector('[role="status"]').textContent = '讀入完成！';
+      // 不用 confirm()：放在 Claude 的 artifact 裡時瀏覽器對話框不會出現。改成頁面上的確認列。
+      ask.replaceChildren(
+        el('span', {}, '讀入後，這台裝置目前的進度會被取代。'),
+        el('button', { class: 'btn primary small', onclick: () => {
+          replaceState(this.state, next);
+          this.save();
+          this.onChange?.();
+          this.show();
+          this.root.querySelector('[role="status"]').textContent = '讀入完成！';
+        } }, '確定讀入'),
+        el('button', { class: 'btn ghost small', onclick: () => ask.replaceChildren() }, '取消'));
     } }, '讀入');
     return el('section', { class: 'card transfer' },
       el('h2', {}, '換裝置接著玩'),
       el('p', { class: 'small muted' }, '進度只存在這台裝置的瀏覽器裡。要換到手機、平板或另一台電腦：在這裡複製進度碼，到另一台打開同一個網址的錯題本，貼上讀入。'),
       el('div', { class: 'ctl-row' }, copy, load),
+      ask,
       box, msg);
   }
 }

@@ -12,6 +12,20 @@ import { GALAXY } from '../content/physics/p3-2.js';
 import { FIG as F4 } from '../content/physics/p3-4.js';
 import { FIG as F5 } from '../content/physics/p3-5.js';
 import { GIVEN } from '../content/physics/p3-6.js';
+import * as P from '../sim/phys.js';
+import { SCOOTER } from '../content/physics/p2-1.js';
+import { SAT } from '../content/physics/p2-2.js';
+import { HYD } from '../content/physics/p4-1.js';
+import { DAM, TIDE } from '../content/physics/p5-1.js';
+import { FRIDGE, ICE } from '../content/physics/p5-2.js';
+import { REACTOR } from '../content/physics/p5-3.js';
+import { GAP } from '../content/physics/p6-1.js';
+import { ATOM } from '../content/physics/p6-2.js';
+import { HE } from '../content/physics/p6-3.js';
+
+// 物理 P1、P2、P4–P6：題目給的常數是四捨五入過的（k = 9.0×10⁹、e = 1.6×10⁻¹⁹、hc ≈ 1240 eV·nm），
+// 標準答案要照「題目給的數字」算；這裡用另一條路（sim/phys.js 的函式或從頭列式）重算一次。
+const k9 = 9.0e9, e16 = 1.6e-19, h663 = 6.63e-34, c3 = 3.0e8;
 
 const DEG = Math.PI / 180;
 
@@ -59,6 +73,48 @@ const NUMBER = {
   'P3-6:quiz1': () => W.wavelength(3e8, 100e6),
   'P3-6:p2': () => W.wavelength(3.0e8, 2.45e9) * 100,
   'P3-6:p3.0': () => W.cFrom(GIVEN.mu0, GIVEN.eps0),
+  // P1-1
+  'P1-1:quiz2': () => P.AU_LIGHT_S * 0.5,
+  'P1-1:p3': () => P.AU_LIGHT_S * 4.2,
+  'P1-1:p4.2': () => 1e-15 / 1e-10 * 100 * 100,
+  // P2-1：v–t 圖用 sim 的分段函式重算斜率
+  'P2-1:quiz1': () => 6 / 2,
+  'P2-1:p0.1': () => Math.abs(P.forceFromDv(SCOOTER.m, P.vtAt(SCOOTER.pts, 16).v, P.vtAt(SCOOTER.pts, 20).v, 4)),
+  'P2-1:p4': () => Math.abs(P.forceFromDv(60, P.kmh(72), 0, 0.1)),
+  // P2-2
+  'P2-2:quiz2': () => P.surfaceG(0.5 * P.M_EARTH, 0.5 * P.R_EARTH) / P.surfaceG(P.M_EARTH, P.R_EARTH),
+  'P2-2:p0': () => P.surfaceG(8 * P.M_EARTH, 2 * P.R_EARTH) / P.surfaceG(P.M_EARTH, P.R_EARTH),
+  'P2-2:p2.1': () => P.orbitRadius(P.M_EARTH, SAT.Tb * 60) / P.orbitRadius(P.M_EARTH, SAT.Ta * 60),
+  // P4-1
+  'P4-1:quiz2': () => 0.01 / 2e-6,
+  'P4-1:p1.0': () => P.coulomb(P.E_CHARGE, P.E_CHARGE, HYD.r),   // 用精確常數，差異在 tol 以內
+  'P4-1:p5': () => k9 * Math.pow(1e-6, 2) / Math.pow(3e-2, 2),
+  // P5-1
+  'P5-1:quiz0': () => P.potential(2, 5, 10),
+  'P5-1:p0': () => P.speedFromKE(900, 1.8e5),
+  'P5-1:p1.0': () => P.potential(1, DAM.h, 10),
+  'P5-1:p1.1': () => DAM.eta * DAM.Q * 1000 * 10 * DAM.h / 1e6,
+  'P5-1:p4': () => TIDE.eta * TIDE.V * 1000 * 10 * TIDE.h / P.KWH,
+  // P5-2
+  'P5-2:quiz0': () => P.kelvin(27),
+  'P5-2:p2.0': () => FRIDGE.cop * 3.6e6,
+  'P5-2:p2.1': () => (FRIDGE.cop + 1) * 3.6e6,
+  'P5-2:p4': () => ICE.P * ICE.t / ICE.L,
+  // P5-3：題目給 c = 3 × 10⁸
+  'P5-3:quiz0': () => 1e-28 * c3 ** 2,
+  'P5-3:p1.0': () => REACTOR.dm * c3 ** 2,
+  'P5-3:p1.1': () => REACTOR.P / REACTOR.eta / (REACTOR.dm * c3 ** 2),
+  // P6-1
+  'P6-1:quiz1': () => 2 * e16,
+  'P6-1:p1': () => h663 * c3 / 500e-9 / e16,
+  'P6-1:p2.0': () => h663 * c3 / (GAP * e16) * 1e9,
+  'P6-1:p5': () => 6.6e-19 / 6.6e-34,
+  // P6-2：題目給 hc ≈ 1240 eV·nm
+  'P6-2:quiz1': () => 1240 / 2.0,
+  'P6-2:p1': () => 1240 / 2.1,
+  'P6-2:p3.1': () => 1240 / (ATOM[3].E - ATOM[1].E),
+  // P6-3
+  'P6-3:p2.0': () => P.coulomb(P.E_CHARGE, P.E_CHARGE, HE.rNuc),  // 用精確常數，差異在 tol 以內
 };
 
 /** 由計算決定答案的選擇題：回傳應該的答案（選項編號或編號陣列）。 */
@@ -80,6 +136,27 @@ const CHOICE = {
   'P3-4:p3.0': () => (W.fringeSpacing(F4.red, F4.L, F4.d) > W.fringeSpacing(F4.blue, F4.L, F4.d) ? 0 : 1),
   'P3-5:quiz0': () => { const r = [1 / 10, 2 / 2, 2 / 20]; return r.indexOf(Math.max(...r)); },
   'P3-5:p3.0': () => (F5.aB < F5.aA ? 1 : 0),
+  // 物理 P1–P6：由計算決定的選擇題
+  'P2-1:p0.0': () => {
+    const segs = [0, 1, 2].map((i) => P.segAcc(SCOOTER.pts, i));
+    const total = [0, 1, 2].reduce((x, i) => x + P.segDisp(SCOOTER.pts, i), 0);
+    const ok = [Math.abs(segs[0]) > Math.abs(segs[2]), P.segDisp(SCOOTER.pts, 0) === 72, false, total === 168, segs[1] === 0];
+    return ok.indexOf(true);
+  },
+  'P2-1:p3': () => ['1/2', '1', '4', '2', '16'].indexOf(String(Math.sqrt(4))),
+  'P2-2:p5': () => ['2', '4', '8', '16', '64'].indexOf(String(Math.pow(4, 1.5))),
+  'P4-1:p0': () => { const r = (2 * 2) / (2 * 2); return ['0.25', '0.5', '1', '2', '4'].indexOf(String(r)); },
+  'P5-2:p0': () => ['12.1', '2', '0.5', '1.1'].indexOf(String(P.kelvin(327) / P.kelvin(27))),
+  'P6-2:p0': () => { const nm = P.hLine(3, 2) * 1e9; return nm > 620 && nm < 750 ? 2 : -1; },
+  'P6-2:p3.0': () => {
+    const pairs = [[4, 3], [3, 2], [2, 1], [4, 1], [3, 1]].map(([a, b]) => ATOM[a - 1].E - ATOM[b - 1].E);
+    return pairs.indexOf(Math.max(...pairs));
+  },
+  'P6-2:p5': () => { const nm = [3, 4, 5, 6].map((n) => P.hLine(n, 2)); return nm.indexOf(Math.min(...nm)); },
+  'P6-3:p2.2': () => {
+    const jia = P.coulomb(P.E_CHARGE, P.E_CHARGE, HE.rNuc), yi = P.gravity(P.M_N, P.M_N, HE.rNuc), bing = P.coulomb(P.E_CHARGE, P.E_CHARGE, HE.rAtom);
+    return jia > bing && bing > yi ? 2 : -1;
+  },
   'P3-6:quiz2': () => {
     const order = ['micro', 'ir', 'uv', 'xray'].map((id) => W.BANDS.findIndex((b) => b.id === id));
     return order.every((v, i) => i === 0 || v < order[i - 1]) ? 0 : -1; // BANDS 由短到長排，所以長到短的索引要遞減

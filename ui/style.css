@@ -373,3 +373,43 @@ a.lesson-card:hover { border-color: var(--accent); box-shadow: 0 1px 0 var(--acc
 .transfer { margin-top: 24px; display: flex; flex-direction: column; gap: 10px; }
 .transfer h2 { margin: 0; font-size: 17px; }
 .code-box { width: 100%; box-sizing: border-box; font: 12px var(--mono); padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); resize: vertical; }
+
+/* 歷屆試題清單 */
+.past-list { padding-left: 18px; }
+.past-list li { margin: 3px 0; }
+.past-code { font-variant-numeric: tabular-nums; color: var(--accent-ink); white-space: nowrap; }
+
+/* 單元標頭：歷屆出現次數 */
+.past-badge { margin: 2px 0 6px; font-size: 13px; font-weight: 600; color: var(--warn); }
+
+/* 讀數區的通用排版（物理各課） */
+.readout.big { font-size: 15px; }
+.kv { margin: 4px 0; font-variant-numeric: tabular-nums; }
+.bars { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.bar-row { display: grid; grid-template-columns: minmax(90px, 11em) 1fr auto; gap: 10px; align-items: center; font-size: 14px; }
+.bar-row > span:first-child { color: var(--text-2); }
+.bar-row b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar { display: block; height: 14px; border-radius: 4px; background: linear-gradient(90deg, var(--c) var(--w), var(--surface-2) var(--w)); min-width: 0; }
+@media (max-width: 600px) {
+  .bar-row { grid-template-columns: 1fr auto; }
+  .bar-row .bar { grid-column: 1 / -1; grid-row: 2; }
+}
+.logbar { position: relative; height: 34px; margin: 10px 4px 8px; border-bottom: 2px solid var(--text-2); }
+.logbar .tick { position: absolute; bottom: -6px; width: 2px; height: 14px; background: var(--muted); transform: translateX(-1px); }
+.logbar .tick.on { background: var(--accent); height: 20px; }
+.logbar .cursor { position: absolute; bottom: -2px; width: 0; height: 0; border: 8px solid transparent; border-top-color: var(--bad); transform: translate(-8px, -20px); }
+.timeline { padding-left: 20px; margin: 4px 0; max-height: 320px; overflow-y: auto; font-size: 14px; }
+.timeline li { margin: 3px 0; color: var(--text-2); }
+.timeline li.now { color: var(--text); font-weight: 600; }
+.readout .good { color: var(--good); }
+.readout .bad { color: var(--bad); }
+.readout table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.readout td, .readout th { padding: 3px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+.spectrum { position: relative; height: 54px; border-radius: 6px; background: #111; margin: 8px 0 18px; }
+.spectrum .spec-line { position: absolute; top: 0; bottom: 0; width: 4px; transform: translateX(-2px); }
+.spectrum.emit .spec-line { box-shadow: 0 0 8px currentColor; }
+.spectrum .spec-label { position: absolute; top: 58px; font-size: 11px; color: var(--text-2); transform: translateX(-50%); }
+.figure svg { max-width: 100%; height: auto; }
+.confirm-row:empty { display: none; }
+.confirm-row { padding: 8px 10px; border-radius: 8px; background: var(--warn-soft); font-size: 14px; }
+.install-tip { flex-basis: 100%; font-size: 13px; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); }

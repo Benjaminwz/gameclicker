@@ -8,6 +8,17 @@ import p33 from './physics/p3-3.js';
 import p34 from './physics/p3-4.js';
 import p35 from './physics/p3-5.js';
 import p36 from './physics/p3-6.js';
+import p11 from './physics/p1-1.js';
+import p21 from './physics/p2-1.js';
+import p22 from './physics/p2-2.js';
+import p41 from './physics/p4-1.js';
+import p42 from './physics/p4-2.js';
+import p51 from './physics/p5-1.js';
+import p52 from './physics/p5-2.js';
+import p53 from './physics/p5-3.js';
+import p61 from './physics/p6-1.js';
+import p62 from './physics/p6-2.js';
+import p63 from './physics/p6-3.js';
 
 const planned = (id, title, codes, points) => ({ id, title, codes, points, lessons: [], planned: true });
 
@@ -15,26 +26,36 @@ export const SUBJECTS = [
   {
     id: 'phy', name: '物理',
     units: [
-      planned('P1', '尺度、單位與科學方法', 'PEa-Vc-1–3、PMc-Vc-3–4', [
-        '科學上常用的物理量有國際標準單位（SI）', '由基本物理量的測量再計算出其他量',
-        '原子約 10⁻¹⁰ m、原子核約 10⁻¹⁵ m', '科學的態度與方法；近代物理發展與各種背景的貢獻者']),
-      planned('P2', '力與運動、萬有引力', 'PEb-Vc-1–5、PKb-Vc-1–2', [
-        '伽利略之前學者對運動的觀察與思辯', '伽利略對運動的研究與思辯歷程', '克卜勒行星運動三大定律的背景與內容',
-        '牛頓三大運動定律', '摩擦力、正向力、彈力', '牛頓運動定律＋萬有引力解釋克卜勒定律', '物體在重力場中運動（定性）']),
+      {
+        id: 'P1', title: '尺度、單位與科學方法', codes: 'PEa-Vc-1–3、PMc-Vc-3–4',
+        intro: '分數最好拿的一課：基本量、拆單位、估數量級、物理學史。每年幾乎都有一兩題。',
+        lessons: [p11],
+      },
+      {
+        id: 'P2', title: '力與運動、萬有引力', codes: 'PEb-Vc-1–5、PKb-Vc-1–2',
+        intro: 'v–t 圖、合力方向、終端速度、衛星軌道。學測常用起重機、汽車、安全氣囊、太空站當情境。',
+        lessons: [p21, p22],
+      },
       {
         id: 'P3', title: '波動、光及聲音', codes: 'PKa-Vc-1–7（並連到 PKc-Vc-5–6）',
         intro: '從一條繩上的波開始，一路走到「光是電磁波」。每一步都是動畫，而且都是由公式或模擬當場算出來的：拉滑桿、看波怎麼變，再看學測怎麼考。',
         lessons: [p31, p32, p33, p34, p35, p36],
       },
-      planned('P4', '電磁現象', 'PKc-Vc-1–6、PMc-Vc-1–2', [
-        '電荷產生電場；庫侖定律（與電荷乘積成正比、與距離平方成反比）', '原子內電子與原子核以電力吸引', '變動的磁場產生電場、變動的電場產生磁場',
-        '馬克士威方程式統整電磁現象', '電磁波與電磁波譜的應用（P3-6 先上了一部分）', '用電安全、電在生活中的應用']),
-      planned('P5', '能量與熱', 'PBa-Vc-1–4、PBb-Vc-1–4、PNc-Vc-1–4', [
-        '電場、磁場都具有能量；能量形式轉換、總能量守恆', '質能互換 E = mc²；核融合與核分裂', '克氏溫標、理想氣體內能',
-        '功變熱容易，熱無法完全變成功', '熱能與熱的定義', '核能發電與輻射安全', '能量一樣，作功能力不一定一樣']),
-      planned('P6', '量子現象與基本交互作用', 'PKd-Vc-1–7、PKe-Vc-1–3', [
-        '光子能量 E = hν', '光電效應的應用', '原子光譜與能階', '電子的雙狹縫干涉', '波粒二象性', '牛頓力學在原子尺度以下不適用',
-        '強力、弱作用（中子衰變）、四種基本交互作用']),
+      {
+        id: 'P4', title: '電磁現象', codes: 'PKc-Vc-1–6、PMc-Vc-1–2',
+        intro: '庫侖定律和電磁感應。電磁感應 111–115 年每年都考（讀卡機、磁鐵穿環、無線充電、潮汐發電），是物理的重中之重。',
+        lessons: [p41, p42],
+      },
+      {
+        id: 'P5', title: '能量與熱', codes: 'PBa-Vc-1–4、PBb-Vc-1–4、PNc-Vc-1–4',
+        intro: '題組最愛的主角：水力、潮汐、比特幣、冰箱、核反應器。重點是記好能量帳、換對單位、選對數量級。',
+        lessons: [p51, p52, p53],
+      },
+      {
+        id: 'P6', title: '量子現象與基本交互作用', codes: 'PKd-Vc-1–7、PKe-Vc-1–3',
+        intro: '光子、能階、電子雙狹縫、四種基本交互作用。基本交互作用 111–115 年每年都考，觀念清楚就是送分題。',
+        lessons: [p61, p62, p63],
+      },
     ],
   },
   {

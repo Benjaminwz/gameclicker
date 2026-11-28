@@ -69,3 +69,39 @@ export function replaceState(state, next) {
   for (const k of Object.keys(state)) delete state[k];
   Object.assign(state, next);
 }
+
+// ── 兩份進度合併（換裝置、雲端同步用）──────────────────────────────────
+// 規則：課程取「進度比較多」的狀態（一樣多就取比較新的）；練習的最佳成績取高的、
+// 作答次數取多的、錯題和最近一次成績取「最近做的那一份」。合併永遠不會讓進度倒退。
+const RANK = { new: 0, learning: 1, skipped: 2, tested: 3, done: 3 };
+const clone = (x) => (x == null ? x : JSON.parse(JSON.stringify(x)));
+const later = (a, b) => String(a ?? '') >= String(b ?? ''); // ISO 時間字串可以直接比大小
+
+export function mergeStates(a, b) {
+  const out = { ...fresh(), lastRoute: a?.lastRoute ?? null };
+  const la = a?.lessons ?? {}, lb = b?.lessons ?? {};
+  for (const id of new Set([...Object.keys(la), ...Object.keys(lb)])) {
+    const x = la[id], y = lb[id];
+    if (!x || !y) { out.lessons[id] = clone(x || y); continue; }
+    const rx = RANK[x.status] ?? 0, ry = RANK[y.status] ?? 0;
+    out.lessons[id] = clone(rx !== ry ? (rx > ry ? x : y) : (later(x.at, y.at) ? x : y));
+  }
+  const pa = a?.practice ?? {}, pb = b?.practice ?? {};
+  for (const id of new Set([...Object.keys(pa), ...Object.keys(pb)])) {
+    const x = pa[id], y = pb[id];
+    if (!x || !y) { out.practice[id] = clone(x || y); continue; }
+    const recent = later(x.last?.at, y.last?.at) ? x : y;
+    const bx = x.best, by = y.best;
+    const best = !bx ? by : !by ? bx : (by.score / by.max > bx.score / bx.max + 1e-9 ? by : bx);
+    out.practice[id] = { best: clone(best), attempts: Math.max(x.attempts ?? 0, y.attempts ?? 0), last: clone(recent.last), wrong: clone(recent.wrong ?? []) };
+  }
+  return out;
+}
+
+/** 鍵排序後的 JSON：內容一樣、鍵的順序不同時，字串也一樣。 */
+const stable = (x) => (Array.isArray(x) ? `[${x.map(stable).join(',')}]`
+  : x && typeof x === 'object' ? `{${Object.keys(x).sort().map((k) => `${JSON.stringify(k)}:${stable(x[k])}`).join(',')}}`
+  : JSON.stringify(x ?? null));
+
+/** 兩份進度的內容是否一樣（不比 lastRoute，也不管鍵的順序）。 */
+export const sameProgress = (a, b) => stable([a?.lessons ?? {}, a?.practice ?? {}]) === stable([b?.lessons ?? {}, b?.practice ?? {}]);

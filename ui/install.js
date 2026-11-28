@@ -27,11 +27,15 @@ async function cacheLoadedFiles() {
  * @param badge   顯示「可離線使用」的小字（存好檔案後出現）
  */
 export function setupInstall(button, badge) {
+  // 0) 嵌在別的頁面裡（例如 Claude 的 artifact）：不能註冊 service worker、也不能安裝，什麼都不做
+  let framed = true;
+  try { framed = window.self !== window.top; } catch { framed = true; }
+  if (framed) return;
   // 1) 註冊 service worker（只有 http://localhost 或 https 才可以）
   const okHost = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-  if ('serviceWorker' in navigator && okHost) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-  }
+  try {
+    if ('serviceWorker' in navigator && okHost) navigator.serviceWorker.register('sw.js').catch(() => {});
+  } catch { /* 瀏覽器不允許：照樣能玩 */ }
   // 2) 等所有模組都載入完，把它們存起來（伺服器有開的時候才會成功；沒開時就用之前存的）
   window.addEventListener('load', () => {
     setTimeout(() => {
@@ -51,7 +55,12 @@ export function setupInstall(button, badge) {
   if (ios) {
     button.textContent = '⬇ 加到主畫面';
     button.classList.remove('hidden');
-    button.addEventListener('click', () => alert('在 Safari 下方按「分享」（方框加向上箭頭）→「加入主畫面」。\n之後從主畫面打開，沒網路也能玩。'));
+    // 不用 alert()：在按鈕下面顯示說明，再按一次收起來
+    const tip = document.createElement('div');
+    tip.className = 'install-tip hidden';
+    tip.textContent = '在 Safari 下方按「分享」（方框加向上箭頭）→「加入主畫面」。之後從主畫面打開，沒網路也能玩。';
+    button.after(tip);
+    button.addEventListener('click', () => tip.classList.toggle('hidden'));
     return;
   }
   window.addEventListener('beforeinstallprompt', (e) => {
