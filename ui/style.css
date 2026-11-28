@@ -413,3 +413,18 @@ a.lesson-card:hover { border-color: var(--accent); box-shadow: 0 1px 0 var(--acc
 .confirm-row:empty { display: none; }
 .confirm-row { padding: 8px 10px; border-radius: 8px; background: var(--warn-soft); font-size: 14px; }
 .install-tip { flex-basis: 100%; font-size: 13px; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); }
+
+/* 觀念釐清卡 */
+.clarify { display: flex; flex-direction: column; gap: 10px; }
+.clarify-card { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface); }
+.clarify-card.is-true { border-color: var(--good); }
+.clarify-card.is-false { border-color: var(--bad); }
+.clarify-say { margin: 0 0 8px; font-weight: 600; }
+.clarify-why { margin-top: 8px; font-size: 14px; }
+.clarify-why .good { color: var(--good); }
+.clarify-why .bad { color: var(--bad); }
+/* 實驗台：一排試管 */
+.bench { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end; }
+.bench svg { flex: 0 0 auto; }
+.lab-log { font-size: 14px; }
+.lab-log td, .lab-log th { padding: 3px 8px; border-bottom: 1px solid var(--border); text-align: left; }

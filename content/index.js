@@ -19,6 +19,12 @@ import p53 from './physics/p5-3.js';
 import p61 from './physics/p6-1.js';
 import p62 from './physics/p6-2.js';
 import p63 from './physics/p6-3.js';
+import cl1 from './lab/cl-1.js';
+import cl2 from './lab/cl-2.js';
+import cl3 from './lab/cl-3.js';
+import bl1 from './lab/bl-1.js';
+import bl2 from './lab/bl-2.js';
+import bl3 from './lab/bl-3.js';
 
 const planned = (id, title, codes, points) => ({ id, title, codes, points, lessons: [], planned: true });
 
@@ -61,6 +67,11 @@ export const SUBJECTS = [
   {
     id: 'chem', name: '化學',
     units: [
+      {
+        id: 'CL', title: '化學手操實驗', codes: 'CJd-Vc-1–4、CJa-Vc-3、CJe-Vc-2、CEc-Vc-1、CJf-Vc-1',
+        intro: '學測真的考過的實驗：自己滴指示劑、看氣泡冒出來、看牛奶凝成乳酪。每個實驗最後都有「觀念釐清」：先判斷常見說法的對錯，再看為什麼。',
+        lessons: [cl1, cl2, cl3],
+      },
       planned('C1', '物質組成與週期表', 'CAa-Vc-1–4、CAb-Vc-1–2', ['拉瓦節：物質最基本的組成是元素', '道耳頓原子說（定比、倍比、質量守恆）', '週期表的規律', '同位素', '三相圖', '金屬、類金屬、非金屬']),
       planned('C2', '化學鍵與物質結構', 'CAb-Vc-3、CCb-Vc-1–2、CCa-Vc-2', ['離子化合物與分子化合物', '原子以不同方式形成化學鍵', '鍵結決定結構與功能', '化合物特性的差異']),
       planned('C3', '化學反應、計量與能量', 'CJa-Vc-1–3、CBa-Vc-1–2', ['拉瓦節驗證質量守恆', '平衡化學反應式（原子重新排列，個數不變）', '莫耳與簡單的化學計量', '放熱反應與吸熱反應', '能量守恆']),
@@ -73,6 +84,11 @@ export const SUBJECTS = [
   {
     id: 'bio', name: '生物',
     units: [
+      {
+        id: 'BL', title: '生物手操實驗', codes: 'BDa-Vc-4–7、BGa-Vc-5、CJc-Vc-1、CJf-Vc-1、CJf-Vc-3',
+        intro: '顯微鏡下數根尖細胞、一步步萃取奇異果 DNA、用 DCPIP 看光反應。學測愛考的是「每一步為什麼這樣做」和「哪兩組可以比」。',
+        lessons: [bl1, bl2, bl3],
+      },
       planned('B1', '細胞與能量', 'BDa-Vc-1–4、BMb-Vc-1', ['細胞的形態、構造與功能', '原核細胞與真核細胞', 'ATP 是細胞能量的直接來源', '光合作用與呼吸作用的能量轉換', '細胞學說的發展']),
       planned('B2', '細胞週期與分裂', 'BDa-Vc-5–9', ['細胞週期：間期與分裂期', '有絲分裂的過程', '減數分裂形成配子', '受精卵經有絲分裂與分化形成不同細胞']),
       planned('B3', '遺傳', 'BGa-Vc-1–4、BGa-Vc-7、BMb-Vc-2–3', ['孟德爾遺傳法則與延伸', '遺傳的染色體學說', '性聯遺傳', '同一性狀有不同表徵', '性染色體的發現']),

@@ -22,6 +22,11 @@ import { REACTOR } from '../content/physics/p5-3.js';
 import { GAP } from '../content/physics/p6-1.js';
 import { ATOM } from '../content/physics/p6-2.js';
 import { HE } from '../content/physics/p6-3.js';
+import { FIELD } from '../content/lab/bl-1.js';
+import { STRAND } from '../content/lab/bl-2.js';
+import { OBS } from '../content/lab/cl-1.js';
+import { DESIGN, diff } from '../content/lab/cl-3.js';
+import * as L from '../ui/widgets/lab.js';
 
 // 物理 P1、P2、P4–P6：題目給的常數是四捨五入過的（k = 9.0×10⁹、e = 1.6×10⁻¹⁹、hc ≈ 1240 eV·nm），
 // 標準答案要照「題目給的數字」算；這裡用另一條路（sim/phys.js 的函式或從頭列式）重算一次。
@@ -113,6 +118,20 @@ const NUMBER = {
   'P6-2:quiz1': () => 1240 / 2.0,
   'P6-2:p1': () => 1240 / 2.1,
   'P6-2:p3.1': () => 1240 / (ATOM[3].E - ATOM[1].E),
+  // 化學、生物手操實驗
+  'CL-1:quiz1': () => -Math.log10(1e-4),
+  'CL-1:p1': () => -Math.log10(0.001),
+  'CL-1:p4': () => 10 ** 2,
+  'CL-2:quiz1': () => 0.020 * (1 / 2),
+  'CL-2:p0': () => 0.020 * 1.0 * 0.5 * 24500,
+  'CL-2:p1.1': () => 0.88 * 0.020 * 0.5 * 24500,
+  'CL-3:quiz0': () => 10 ** (6 - 5),
+  'CL-3:p0': () => 10 ** 2,
+  'BL-1:quiz2': () => 20 * 10 / 200,
+  'BL-1:p0.0': () => FIELD.cycleH * 60 * FIELD.counts[2] / FIELD.n,
+  'BL-2:p3.1': () => { const pair = { A: 'T', T: 'A', C: 'G', G: 'C' }; let g = 0; for (const b of STRAND) { if (b === 'G') g++; if (pair[b] === 'G') g++; } return g; },
+  'BL-3:quiz2': () => (Math.log(2) / (L.DCPIP_K * 2)) / (Math.log(2) / L.DCPIP_K),
+  'BL-3:p0.2': () => { const k2 = L.DCPIP_K * 1, k5 = L.DCPIP_K * 0.5; return 10 * k2 / k5; },
   // P6-3
   'P6-3:p2.0': () => P.coulomb(P.E_CHARGE, P.E_CHARGE, HE.rNuc),  // 用精確常數，差異在 tol 以內
 };
@@ -156,6 +175,16 @@ const CHOICE = {
   'P6-3:p2.2': () => {
     const jia = P.coulomb(P.E_CHARGE, P.E_CHARGE, HE.rNuc), yi = P.gravity(P.M_N, P.M_N, HE.rNuc), bing = P.coulomb(P.E_CHARGE, P.E_CHARGE, HE.rAtom);
     return jia > bing && bing > yi ? 2 : -1;
+  },
+  // 手操實驗：由模型決定的選擇題
+  'CL-1:p0.0': () => { const ranges = Object.entries(OBS).map(([k, [ind, w]]) => [k, L.rangeFrom(L.INDICATORS.find((i) => i.id === ind), w)]); const top = ranges.reduce((a, b) => (b[1][1] < a[1][1] ? b : a)); return ['甲', '乙', '丙', '丁', '戊'].indexOf(top[0]); },
+  'CL-1:p2': () => { const res = ['pp', 'mo', 'btb', 'mr', 'pr'].map((id) => L.indicatorColor(L.INDICATORS.find((i) => i.id === id), 7.0)); return res.findIndex((r) => r.text === '綠色'); },
+  'CL-3:p2.0': () => ['1、2、4', '1、3、7', '2、4、7', '1、5、6', '3、7'].findIndex((s) => { const g = s.split('、').map(Number).map((n) => DESIGN[n - 1]); return g.every((r) => g.every((q) => diff(r, q).every((k) => k === 'temp'))); }),
+  'CL-3:p2.2': () => [[1, 7], [1, 5], [2, 7], [4, 6], [1, 6]].map(([a, b]) => diff(DESIGN[a - 1], DESIGN[b - 1]).length > 1).flatMap((bad, i) => (bad ? [i] : [])),
+  'BL-3:p0.1': () => {
+    const at = (id) => L.dcpipReduced(L.DCPIP_TUBES[id - 1], 30);
+    const ok = [at(1) < 0.05, at(2) > 0.9, at(3) < 0.05, at(4) > 0.9, at(5) < at(2)];
+    return ok.flatMap((v, i) => (v ? [i] : []));
   },
   'P3-6:quiz2': () => {
     const order = ['micro', 'ir', 'uv', 'xray'].map((id) => W.BANDS.findIndex((b) => b.id === id));

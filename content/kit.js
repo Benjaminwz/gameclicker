@@ -55,3 +55,41 @@ export function table(rows) {
   const [head, ...body] = rows;
   return `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((d) => `<td>${d}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
+
+/**
+ * 觀念釐清卡：每張卡是一句「常見說法」，先讓學生自己判斷對錯，按下去才揭曉為什麼。
+ * items: [{ say: '說法', ok: true/false, why: '解釋（可含 <b>）' }]
+ * 為什麼要先判斷再看答案：直接看解釋會以為自己懂了；先下判斷，錯了才記得住。
+ */
+export function clarify(parent, items) {
+  const list = document.createElement('div');
+  list.className = 'clarify';
+  for (const it of items) {
+    const card = document.createElement('div');
+    card.className = 'clarify-card';
+    const say = document.createElement('p');
+    say.className = 'clarify-say';
+    say.textContent = `「${it.say}」`;
+    const row = document.createElement('div');
+    row.className = 'ctl-row';
+    const verdict = document.createElement('div');
+    verdict.className = 'clarify-why';
+    verdict.hidden = true;
+    const answer = (guess) => {
+      const right = guess === it.ok;
+      verdict.innerHTML = `<b class="${right ? 'good' : 'bad'}">${right ? '判斷正確' : '再想想'}：這句話${it.ok ? '是對的' : '是錯的'}。</b> ${it.why}`;
+      verdict.hidden = false;
+      card.classList.add(it.ok ? 'is-true' : 'is-false');
+    };
+    for (const [text, g] of [['對', true], ['錯', false]]) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn small'; b.textContent = text;
+      b.addEventListener('click', () => answer(g));
+      row.append(b);
+    }
+    card.append(say, row, verdict);
+    list.append(card);
+  }
+  parent.append(list);
+  return list;
+}

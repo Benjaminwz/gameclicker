@@ -54,8 +54,8 @@ function route() {
   const h = location.hash || state.lastRoute || '#map';
   let m;
   let name = 'map', arg = null;
-  if ((m = h.match(/^#\/?learn[-/]([A-Za-z]\d-\d)/))) { name = 'learn'; arg = m[1]; }
-  else if ((m = h.match(/^#\/?practice[-/]([A-Za-z]\d-\d)/))) { name = 'practice'; arg = m[1]; }
+  if ((m = h.match(/^#\/?learn[-/]([A-Za-z][A-Za-z\d]?-\d+)/))) { name = 'learn'; arg = m[1]; }
+  else if ((m = h.match(/^#\/?practice[-/]([A-Za-z][A-Za-z\d]?-\d+)/))) { name = 'practice'; arg = m[1]; }
   else if (/^#\/?review/.test(h)) name = 'review';
   if (current && current !== views[name]) current.leave();
   else current?.leave();
