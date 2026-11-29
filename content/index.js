@@ -23,6 +23,7 @@ import p62 from './physics/p6-2.js';
 import p63 from './physics/p6-3.js';
 import p11 from './physics/p1-1.js';
 import p12 from './physics/p1-2.js';
+import { augment } from './physics/extra/index.js';
 import e11 from './earth/e1-1.js';
 import e12 from './earth/e1-2.js';
 import e13 from './earth/e1-3.js';
@@ -69,6 +70,15 @@ import b51 from './bio/b5-1.js';
 import b52 from './bio/b5-2.js';
 import x11 from './inquiry/x1-1.js';
 import x12 from './inquiry/x1-2.js';
+
+import cl1 from './lab/cl-1.js';
+import cl2 from './lab/cl-2.js';
+import cl3 from './lab/cl-3.js';
+import bl1 from './lab/bl-1.js';
+import bl2 from './lab/bl-2.js';
+import bl3 from './lab/bl-3.js';
+// 物理：接上雲端版的獨有步驟與 111–115 歷屆考點（見 physics/extra/index.js）
+augment([p11, p12, p21, p22, p23, p24, p41, p42, p43, p51, p52, p53, p61, p62, p63]);
 
 const planned = (id, title, codes, points) => ({ id, title, codes, points, lessons: [], planned: true });
 
@@ -146,6 +156,11 @@ export const SUBJECTS = [
         intro: '雨水 pH 由 CO₂ 平衡算出、比較燃料的 CO₂、氯原子連鎖破壞臭氧；淨水流程、重金屬廢水、抗酸劑；碳收支與新興能源。',
         lessons: [c71, c72, c73],
       },
+      {
+        id: 'CL', title: '化學手操實驗', codes: 'CJd-Vc-1–4、CJa-Vc-3、CJe-Vc-2、CEc-Vc-1、CJf-Vc-1',
+        intro: '學測真的考過的實驗：自己滴指示劑、看氣泡冒出來、看牛奶凝成乳酪。每個實驗最後都有「觀念釐清」：先判斷常見說法的對錯，再看為什麼。',
+        lessons: [cl1, cl2, cl3],
+      },
     ],
   },
   {
@@ -175,6 +190,11 @@ export const SUBJECTS = [
         id: 'B5', title: '演化與多樣性', codes: 'BGb-Vc-1–5、BMb-Vc-4',
         intro: '樺尺蛾的天擇模擬與小族群的遺傳漂變；用 DNA 差異畫親緣樹、比較分類階層。',
         lessons: [b51, b52],
+      },
+      {
+        id: 'BL', title: '生物手操實驗', codes: 'BDa-Vc-4–7、BGa-Vc-5、CJc-Vc-1、CJf-Vc-1、CJf-Vc-3',
+        intro: '顯微鏡下數根尖細胞、一步步萃取奇異果 DNA、用 DCPIP 看光反應。學測愛考的是「每一步為什麼這樣做」和「哪兩組可以比」。',
+        lessons: [bl1, bl2, bl3],
       },
     ],
   },

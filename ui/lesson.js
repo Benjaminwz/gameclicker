@@ -26,6 +26,11 @@ export function examBox(lesson, { open = true } = {}) {
     el('h3', {}, '常見陷阱'),
     el('ul', {}, ex.traps.map((t) => el('li', { class: 'trap', html: t }))),
   ];
+  // 歷屆試題：大考中心 111–115 學年度學測自然考科裡，考過這一課觀念的題目（題號、考了什麼）
+  if (ex.past?.length) {
+    body.push(el('h3', {}, `歷屆學測考過（111–115，共 ${ex.past.length} 題）`),
+      el('ul', { class: 'past-list' }, ex.past.map(([code, what]) => el('li', {}, el('b', { class: 'past-code' }, `${code}　`), el('span', { html: what })))));
+  }
   if (ex.scope) body.push(el('p', { class: 'note', html: ex.scope }));
   return el('details', { class: 'card exam-box', open: open ? true : null },
     el('summary', {}, el('b', {}, '★ 考點'), el('span', { class: 'codes' }, `　${lesson.codes.join('、')}`)),
@@ -49,7 +54,7 @@ export class LessonPlayer {
   show(id) {
     this.leave();
     const lesson = LESSONS.get(id);
-    if (!lesson) { this.go('#/map'); return; }
+    if (!lesson) { this.go('#map'); return; }
     this.lesson = lesson;
     const s = lessonState(this.state, id);
     const fresh = s.status === 'new';
@@ -67,9 +72,9 @@ export class LessonPlayer {
     this.root.replaceChildren(
       el('div', { class: 'lesson' },
         el('div', { class: 'lesson-head' },
-          el('a', { class: 'btn small ghost', href: '#/map' }, '← 地圖'),
+          el('a', { class: 'btn small ghost', href: '#map' }, '← 地圖'),
           el('h1', { class: 'lesson-title' }, el('span', { class: 'lid' }, l.id), l.title),
-          el('a', { class: 'btn small', href: `#/practice/${l.id}` }, '學測練習 →'),
+          el('a', { class: 'btn small', href: `#practice-${l.id}` }, '學測練習 →'),
           this.dots),
         this.body));
   }
@@ -99,7 +104,7 @@ export class LessonPlayer {
           el('div', { class: 'intro-actions' },
             el('button', { class: 'btn primary', onclick: () => { this.stepIdx = 0; this._renderStep(); } }, '開始學'),
             el('button', { class: 'btn', onclick: () => this._quiz('test') }, '已經會了？做 3 題測驗跳過'),
-            el('a', { class: 'btn', href: `#/practice/${l.id}` }, '直接做學測練習'),
+            el('a', { class: 'btn', href: `#practice-${l.id}` }, '直接做學測練習'),
             el('button', { class: 'btn ghost', onclick: () => this._skip() }, '直接跳過'))),
         examBox(l, { open: false })));
   }
@@ -109,7 +114,7 @@ export class LessonPlayer {
     s.status = 'skipped';
     s.at = new Date().toISOString();
     this.save();
-    this.go('#/map');
+    this.go('#map');
   }
 
   _renderStep() {
@@ -130,8 +135,8 @@ export class LessonPlayer {
         el('div', { class: 'step-text' },
           el('div', { class: 'step-count' }, `步驟 ${i + 1} / ${l.steps.length}`),
           el('h2', { tabindex: '-1' }, step.title),
-          el('div', { class: 'prose', html: step.html }),
-          step.try ? el('div', { class: 'try' }, el('b', {}, '試試看　'), el('span', { html: step.try })) : null),
+          el('div', { class: 'prose', html: step.html })),
+        step.try ? el('div', { class: 'try' }, el('b', {}, '試試看　'), el('span', { html: step.try })) : null,
         stage),
       el('div', { class: 'lesson-nav' },
         el('button', { class: 'btn', disabled: i === 0, onclick: () => { this.stepIdx--; this._renderStep(); } }, '← 上一步'),
@@ -198,7 +203,7 @@ export class LessonPlayer {
     const s = lessonState(this.state, l.id);
     const all = correct === inputs.length;
     submit.disabled = true;
-    const practiceBtn = el('a', { class: 'btn primary', href: `#/practice/${l.id}` }, '做學測練習 →');
+    const practiceBtn = el('a', { class: 'btn primary', href: `#practice-${l.id}` }, '做學測練習 →');
     if (mode === 'test') {
       if (all) {
         s.status = 'tested'; s.quizScore = correct; s.at = new Date().toISOString(); this.save();
@@ -229,7 +234,7 @@ export class LessonPlayer {
 
   _nextHref() {
     const n = nextLesson(this.lesson.id);
-    return n ? `#/learn/${n.id}` : '#/map';
+    return n ? `#learn-${n.id}` : '#map';
   }
 }
 

@@ -81,6 +81,14 @@ export class MapView {
   }
 
   _unit(u, sid) {
+    // 歷屆出現次數：把這個單元每一課 exam.past 的題號加起來（同一題不重複算），讓人一眼看出哪裡最常考
+    const pastBadge = (unit) => {
+      const codes = new Set();
+      for (const l of unit.lessons) for (const [code] of l.exam?.past ?? []) for (const c of expandCodes(code)) codes.add(c);
+      if (!codes.size) return null;
+      const years = new Set([...codes].map((c) => c.split('-')[0]));
+      return el('p', { class: 'past-badge' }, `111–115 學測考過 ${codes.size} 題（${years.size} 個年度都有）`);
+    };
     if (u.planned) {
       return el('section', { class: 'unit planned', 'data-s': sid },
         el('div', { class: 'unit-head' },
@@ -96,6 +104,7 @@ export class MapView {
         el('h2', {}, el('span', { class: 'unit-id' }, u.id), u.title),
         el('span', { class: 'codes' }, u.codes),
         el('span', { class: 'unit-progress' }, `學完 ${done} / ${u.lessons.length}　★ ${stars} / ${u.lessons.length * 3}`)),
+      pastBadge(u),
       el('p', { class: 'unit-intro' }, u.intro),
       el('div', { class: 'lesson-grid' }, u.lessons.map((l) => this._card(l))));
   }
@@ -104,7 +113,7 @@ export class MapView {
     const s = lessonState(this.state, l.id);
     const best = practiceState(this.state, l.id).best;
     const st = { done: '✓ 學完', tested: '✓ 測驗跳過', skipped: '→ 已跳過', learning: '學習中' }[s.status];
-    return el('a', { class: 'lesson-card', href: `#/learn/${l.id}` },
+    return el('a', { class: 'lesson-card', href: `#learn-${l.id}` },
       el('div', { class: 'lc-top' },
         el('span', { class: 'lc-id' }, l.id),
         st ? el('span', { class: `lc-status ${STATUS_CLS[s.status]}` }, st) : el('span', { class: 'lc-status muted' }, `約 ${l.minutes} 分鐘`)),
@@ -114,4 +123,10 @@ export class MapView {
         el('span', { class: 'codes' }, l.codes.join('、')),
         el('span', { class: 'stars', title: best ? `學測練習最佳 ${pts(best.score)} / ${pts(best.max)} 分` : '還沒做學測練習' }, starText(best?.stars ?? 0))));
   }
+}
+
+/** '113-22、23' → ['113-22', '113-23']；'111-7、8' → ['111-7', '111-8']。 */
+export function expandCodes(code) {
+  const [y, rest] = code.split('-');
+  return rest.split('、').map((n) => `${y}-${n.trim()}`);
 }

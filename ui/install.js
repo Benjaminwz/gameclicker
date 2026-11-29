@@ -5,7 +5,7 @@
 // 進度存在 localStorage，App 和用瀏覽器開 http://localhost:8100 是同一份（同一個網址）。
 // 所有動作都包在 try/catch：瀏覽器不支援時，遊戲照樣能玩，只是不能安裝。
 
-const CACHE = 'gsat-science-v1'; // 要和 sw.js 一樣
+const CACHE = 'gsat-science-v2'; // 要和 sw.js 一樣
 
 /** 把這次載入用到的所有檔案（所有 .js 模組、css、圖示）存進快取，離線時才有東西可用。 */
 async function cacheLoadedFiles() {
@@ -27,35 +27,42 @@ async function cacheLoadedFiles() {
  * @param badge   顯示「可離線使用」的小字（存好檔案後出現）
  */
 export function setupInstall(button, badge) {
+  // 0) 嵌在別的頁面裡（例如 Claude 的 artifact）：不能註冊 service worker、也不能安裝，什麼都不做
+  let framed = true;
+  try { framed = window.self !== window.top; } catch { framed = true; }
+  if (framed) return;
   // 1) 註冊 service worker（只有 http://localhost 或 https 才可以）
   const okHost = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-  // 離線要「兩樣都有」才成立：service worker 註冊成功（沒開伺服器時由它回應）＋檔案都存進快取
-  const swReady = ('serviceWorker' in navigator && okHost)
-    ? navigator.serviceWorker.register('sw.js').then(() => true).catch(() => false)
-    : Promise.resolve(false);
+  try {
+    if ('serviceWorker' in navigator && okHost) navigator.serviceWorker.register('sw.js').catch(() => {});
+  } catch { /* 瀏覽器不允許：照樣能玩 */ }
   // 2) 等所有模組都載入完，把它們存起來（伺服器有開的時候才會成功；沒開時就用之前存的）
   window.addEventListener('load', () => {
-    setTimeout(async () => {
-      try {
-        const [sw, n] = await Promise.all([swReady, cacheLoadedFiles()]);
-        if (!badge) return;
-        if (sw && n > 0) {
-          badge.textContent = '✓ 可離線使用';
-          badge.title = `已存好 ${n} 個檔案；沒開伺服器也能玩`;
-        } else {
-          badge.textContent = '目前只能連線玩';
-          badge.title = '這個瀏覽器沒有啟用離線功能（service worker）。請用 Chrome 或 Edge 開 play.bat 的網址，再按「安裝成 App」。';
-          badge.classList.add('muted');
-        }
-        badge.classList.remove('hidden');
-      } catch { /* 沒有離線功能也能玩 */ }
+    setTimeout(() => {
+      cacheLoadedFiles()
+        .then((n) => { if (n > 0 && badge) { badge.textContent = '✓ 可離線使用'; badge.title = `已存好 ${n} 個檔案；沒開伺服器也能玩`; badge.classList.remove('hidden'); } })
+        .catch(() => {});
     }, 1500);
   });
 
   // 3) 安裝按鈕：Chrome / Edge 判斷「可以安裝」時才會觸發 beforeinstallprompt
   let deferred = null;
   const standalone = window.matchMedia?.('(display-mode: standalone)').matches;
-  if (standalone || !button) return;
+  if (standalone || navigator.standalone || !button) return;
+
+  // iPhone / iPad 的 Safari 沒有 beforeinstallprompt，只能從「分享」選單加入主畫面，所以改成顯示說明
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios) {
+    button.textContent = '⬇ 加到主畫面';
+    button.classList.remove('hidden');
+    // 不用 alert()：在按鈕下面顯示說明，再按一次收起來
+    const tip = document.createElement('div');
+    tip.className = 'install-tip hidden';
+    tip.textContent = '在 Safari 下方按「分享」（方框加向上箭頭）→「加入主畫面」。之後從主畫面打開，沒網路也能玩。';
+    button.after(tip);
+    button.addEventListener('click', () => tip.classList.toggle('hidden'));
+    return;
+  }
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferred = e;

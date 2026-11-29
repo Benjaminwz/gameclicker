@@ -19,6 +19,11 @@ import { toHorizon } from '../content/earth/e1-3.js';
 import * as CH from '../sim/chem.js';
 import { REACTIONS, balanced } from '../content/chem/c3-1.js';
 import { bond } from '../content/chem/c2-1.js';
+import { FIELD } from '../content/lab/bl-1.js';
+import { STRAND } from '../content/lab/bl-2.js';
+import { OBS } from '../content/lab/cl-1.js';
+import { DESIGN, diff } from '../content/lab/cl-3.js';
+import * as L from '../ui/widgets/lab.js';
 
 const DEG = Math.PI / 180;
 
@@ -218,6 +223,20 @@ const NUMBER = {
   'X1-1:p0.2': () => ((18 + 17 + 19) / (3 * 20)) * 100,
   'X1-2:quiz0': () => (4 * 9.87) / 4.0,
   'X1-2:p0.1': () => (0.200 * 9.8) / (8.0 / 100),
+  // 化學、生物手操實驗
+  'CL-1:quiz1': () => -Math.log10(1e-4),
+  'CL-1:p1': () => -Math.log10(0.001),
+  'CL-1:p4': () => 10 ** 2,
+  'CL-2:quiz1': () => 0.020 * (1 / 2),
+  'CL-2:p0': () => 0.020 * 1.0 * 0.5 * 24500,
+  'CL-2:p1.1': () => 0.88 * 0.020 * 0.5 * 24500,
+  'CL-3:quiz0': () => 10 ** (6 - 5),
+  'CL-3:p0': () => 10 ** 2,
+  'BL-1:quiz2': () => 20 * 10 / 200,
+  'BL-1:p0.0': () => FIELD.cycleH * 60 * FIELD.counts[2] / FIELD.n,
+  'BL-2:p3.1': () => { const pair = { A: 'T', T: 'A', C: 'G', G: 'C' }; let g = 0; for (const b of STRAND) { if (b === 'G') g++; if (pair[b] === 'G') g++; } return g; },
+  'BL-3:quiz2': () => (Math.log(2) / (L.DCPIP_K * 2)) / (Math.log(2) / L.DCPIP_K),
+  'BL-3:p0.2': () => { const k2 = L.DCPIP_K * 1, k5 = L.DCPIP_K * 0.5; return 10 * k2 / k5; },
 };
 
 /** 用列舉的方式數子代（和 sim/bio.js 的棋盤方格分開寫，當作獨立驗算）。 */
@@ -285,6 +304,17 @@ const CHOICE = {
   'P2-3:p2': () => ['0 N', '10 N', '17.3 N', '20 N'].indexOf(`${M.incline(30 * DEG, { m: 2, muS: 1, muK: 1, g: 10 }).f.toFixed(0)} N`),
   'P2-4:p3': () => [2, 4, 8, 16, 64].indexOf(Math.round(M.periodOf(4, 1) / M.periodOf(1, 1))),
   'P2-4:quiz2': () => [2, 0.5, 0.25, 4].indexOf(M.gravity(1, 1, 2) / M.gravity(1, 1, 1)),
+  // 手操實驗：由模型決定的選擇題
+  'CL-1:p0.0': () => { const ranges = Object.entries(OBS).map(([k, [ind, w]]) => [k, L.rangeFrom(L.INDICATORS.find((i) => i.id === ind), w)]); const top = ranges.reduce((a, b) => (b[1][1] < a[1][1] ? b : a)); return ['甲', '乙', '丙', '丁', '戊'].indexOf(top[0]); },
+  'CL-1:p2': () => { const res = ['pp', 'mo', 'btb', 'mr', 'pr'].map((id) => L.indicatorColor(L.INDICATORS.find((i) => i.id === id), 7.0)); return res.findIndex((r) => r.text === '綠色'); },
+  'CL-3:p2.0': () => ['1、2、4', '1、3、7', '2、4、7', '1、5、6', '3、7'].findIndex((s) => { const g = s.split('、').map(Number).map((n) => DESIGN[n - 1]); return g.every((r) => g.every((q) => diff(r, q).every((k) => k === 'temp'))); }),
+  'CL-3:p2.2': () => [[1, 7], [1, 5], [2, 7], [4, 6], [1, 6]].map(([a, b]) => diff(DESIGN[a - 1], DESIGN[b - 1]).length > 1).flatMap((bad, i) => (bad ? [i] : [])),
+  'BL-3:p0.1': () => {
+    const at = (id) => L.dcpipReduced(L.DCPIP_TUBES[id - 1], 30);
+    const ok = [at(1) < 0.05, at(2) > 0.9, at(3) < 0.05, at(4) > 0.9, at(5) < at(2)];
+    return ok.flatMap((v, i) => (v ? [i] : []));
+  },
+
   'P3-6:quiz2': () => {
     const order = ['micro', 'ir', 'uv', 'xray'].map((id) => W.BANDS.findIndex((b) => b.id === id));
     return order.every((v, i) => i === 0 || v < order[i - 1]) ? 0 : -1; // BANDS 由短到長排，所以長到短的索引要遞減

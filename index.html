@@ -12,20 +12,21 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#/map">學測自然 <span>動手複習</span></a>
+    <a class="brand" href="#map">學測自然 <span>動手複習</span></a>
     <nav class="nav" aria-label="頁面">
-      <a href="#/map" data-view="map">學習地圖</a>
-      <a href="#/review" data-view="review">錯題本</a>
+      <a href="#map" data-view="map">學習地圖</a>
+      <a href="#review" data-view="review">錯題本</a>
     </nav>
     <span id="countdown" class="countdown"></span>
     <span id="star-total" class="star-total"></span>
     <span id="offline-badge" class="offline-badge hidden"></span>
-    <button id="btn-install" class="btn hidden" title="安裝之後，從開始功能表或桌面就能打開，不用開伺服器也能玩">⬇ 安裝成 App</button>
+    <span id="sync-badge" class="offline-badge hidden"></span>
+    <button id="btn-install" class="btn hidden" title="安裝之後，從主畫面、開始功能表或桌面就能打開，沒網路也能玩">⬇ 安裝成 App</button>
   </header>
 
   <main id="view" aria-live="polite"></main>
 
-  <noscript>這個遊戲需要 JavaScript。請用 play.bat 打開（不要直接雙擊 index.html）。</noscript>
+  <noscript>這個遊戲需要 JavaScript。請開啟瀏覽器的 JavaScript。</noscript>
   <script type="module" src="ui/app.js"></script>
 </body>
 </html>

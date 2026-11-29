@@ -69,9 +69,14 @@ export function svgPlot({ w = 420, h = 200, xmin, xmax, ymin, ymax, series, xtic
   if (ymin < 0 && ymax > 0) parts.push(`<line x1="${L}" x2="${w - R}" y1="${Y(0)}" y2="${Y(0)}" style="stroke: var(--text-2)"/>`);
   parts.push(`<line x1="${L}" x2="${L}" y1="${T}" y2="${h - B}" style="stroke: var(--text-2)"/>`);
   for (const s of series) {
-    const pts = [];
-    for (let i = 0; i <= n; i++) { const x = xmin + ((xmax - xmin) * i) / n; pts.push(`${X(x).toFixed(1)},${Y(Math.max(ymin, Math.min(ymax, s.fn(x)))).toFixed(1)}`); }
-    parts.push(`<polyline fill="none" points="${pts.join(' ')}" style="stroke: ${s.color || 'var(--wave)'}; stroke-width: 2; ${s.dash ? 'stroke-dasharray: 5 4;' : ''}"/>`);
+    // 函數在某點沒有定義（例如庫侖力在 r = 0）時，把線斷開，不要硬連過去
+    const runs = [[]];
+    for (let i = 0; i <= n; i++) {
+      const x = xmin + ((xmax - xmin) * i) / n, y = s.fn(x);
+      if (!Number.isFinite(y)) { if (runs[runs.length - 1].length) runs.push([]); continue; }
+      runs[runs.length - 1].push(`${X(x).toFixed(1)},${Y(Math.max(ymin, Math.min(ymax, y))).toFixed(1)}`);
+    }
+    for (const pts of runs.filter((r) => r.length > 1)) parts.push(`<polyline fill="none" points="${pts.join(' ')}" style="stroke: ${s.color || 'var(--wave)'}; stroke-width: 2; ${s.dash ? 'stroke-dasharray: 5 4;' : ''}"/>`);
     if (s.label) parts.push(`<text x="${X(s.labelAt ?? xmax) - 4}" y="${Y(s.fn(s.labelAt ?? xmax)) - 6}" text-anchor="end" style="fill: ${s.color || 'var(--wave)'}; font-weight: 700">${s.label}</text>`);
   }
   if (xlabel) parts.push(`<text x="${w - R}" y="${h - 4}" text-anchor="end" style="fill: var(--text-2)">${xlabel}</text>`);
@@ -84,4 +89,42 @@ export function svgPlot({ w = 420, h = 200, xmin, xmax, ymin, ymax, series, xtic
 export function table(rows) {
   const [head, ...body] = rows;
   return `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((d) => `<td>${d}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+
+/**
+ * 觀念釐清卡：每張卡是一句「常見說法」，先讓學生自己判斷對錯，按下去才揭曉為什麼。
+ * items: [{ say: '說法', ok: true/false, why: '解釋（可含 <b>）' }]
+ * 為什麼要先判斷再看答案：直接看解釋會以為自己懂了；先下判斷，錯了才記得住。
+ */
+export function clarify(parent, items) {
+  const list = document.createElement('div');
+  list.className = 'clarify';
+  for (const it of items) {
+    const card = document.createElement('div');
+    card.className = 'clarify-card';
+    const say = document.createElement('p');
+    say.className = 'clarify-say';
+    say.textContent = `「${it.say}」`;
+    const row = document.createElement('div');
+    row.className = 'ctl-row';
+    const verdict = document.createElement('div');
+    verdict.className = 'clarify-why';
+    verdict.hidden = true;
+    const answer = (guess) => {
+      const right = guess === it.ok;
+      verdict.innerHTML = `<b class="${right ? 'good' : 'bad'}">${right ? '判斷正確' : '再想想'}：這句話${it.ok ? '是對的' : '是錯的'}。</b> ${it.why}`;
+      verdict.hidden = false;
+      card.classList.add(it.ok ? 'is-true' : 'is-false');
+    };
+    for (const [text, g] of [['對', true], ['錯', false]]) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn small'; b.textContent = text;
+      b.addEventListener('click', () => answer(g));
+      row.append(b);
+    }
+    card.append(say, row, verdict);
+    list.append(card);
+  }
+  parent.append(list);
+  return list;
 }

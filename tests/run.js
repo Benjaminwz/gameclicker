@@ -8,6 +8,8 @@ import './format.test.js';
 import './sim.test.js';
 import './content.test.js';
 import './answers.test.js';
+import './storage.test.js';
+import './phys.test.js';
 
 const failed = await runAll();
 process.exitCode = failed ? 1 : 0;
