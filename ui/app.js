@@ -13,6 +13,7 @@ import { LessonPlayer } from './lesson.js';
 import { PracticePlayer } from './practice.js';
 import { ReviewView } from './review.js';
 import { setupCloud } from './cloud.js';
+import { LabRoom } from './labroom.js';
 import { PRACTICE_LESSONS } from '../content/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -29,6 +30,7 @@ const views = {
   learn: new LessonPlayer(root, { state, save: persist, go }),
   practice: new PracticePlayer(root, { state, save: persist, go, onScore: renderStars }),
   review: new ReviewView(root, { state, save: persist, onChange: () => renderStars() }),
+  lab: new LabRoom(root, { state, save: persist }),
 };
 let current = null;
 
@@ -57,6 +59,7 @@ function route() {
   if ((m = h.match(/^#\/?learn[-/]([A-Za-z][A-Za-z\d]?-\d+)/))) { name = 'learn'; arg = m[1]; }
   else if ((m = h.match(/^#\/?practice[-/]([A-Za-z][A-Za-z\d]?-\d+)/))) { name = 'practice'; arg = m[1]; }
   else if (/^#\/?review/.test(h)) name = 'review';
+  else if (/^#\/?lab/.test(h)) name = 'lab';
   if (current && current !== views[name]) current.leave();
   else current?.leave();
   current = views[name];

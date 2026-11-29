@@ -9,7 +9,7 @@
 
 import { mergeStates, sameProgress } from './storage.js';
 
-const body = (s) => ({ lessons: s?.lessons ?? {}, practice: s?.practice ?? {} });
+const body = (s) => ({ lessons: s?.lessons ?? {}, practice: s?.practice ?? {}, lab: s?.lab ?? { found: [] } });
 
 /**
  * @param state     遊戲的進度物件（原地更新，其他畫面拿著同一個參考）
@@ -32,7 +32,7 @@ export async function setupCloud(state, { save, onRemote, badge }) {
     badge.textContent = text; badge.title = title; badge.classList.remove('hidden');
   };
   const ref = db.doc(`data/users/${id}/progress`);
-  const pack = () => ({ v: 1, json: JSON.stringify({ lessons: state.lessons, practice: state.practice }), savedAt: new Date().toISOString() });
+  const pack = () => ({ v: 1, json: JSON.stringify(body(state)), savedAt: new Date().toISOString() });
   const unpack = (snap) => { try { return snap?.exists ? JSON.parse(snap.data().json) : null; } catch { return null; } };
 
   let lastSent = null, writing = false, again = false, timer = null, off = false;
@@ -41,7 +41,7 @@ export async function setupCloud(state, { save, onRemote, badge }) {
     if (!remote) return false;
     const merged = mergeStates(state, remote);
     if (sameProgress(merged, state)) return false;
-    state.lessons = merged.lessons; state.practice = merged.practice;
+    state.lessons = merged.lessons; state.practice = merged.practice; state.lab = merged.lab;
     save(); onRemote?.();
     return true;
   };

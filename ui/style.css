@@ -429,3 +429,29 @@ a.lesson-card:hover { border-color: var(--accent); box-shadow: 0 1px 0 var(--acc
 .bench svg { flex: 0 0 auto; }
 .lab-log { font-size: 14px; }
 .lab-log td, .lab-log th { padding: 3px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+
+/* 實驗室 */
+.lab-grid { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr) minmax(220px, 300px); gap: 14px; align-items: start; }
+@media (max-width: 1100px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .lab-side { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .lab-grid { grid-template-columns: minmax(0, 1fr); } .lab-bench { order: -1; } }
+.lab-shelf h3, .lab-side h3, .lab-bench h3 { margin: 4px 0 8px; font-size: 15px; }
+.shelf-tabs { flex-wrap: wrap; margin-bottom: 8px; }
+.shelf { display: flex; flex-direction: column; gap: 6px; }
+.reagent { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: center; text-align: left; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; font: inherit; }
+.reagent:hover { border-color: var(--accent); }
+.reagent:active { transform: translateY(1px); }
+.swatch { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--border); }
+.lab-stage { min-height: 340px; }
+.lab-tools { margin: 8px 0; }
+.lab-card { border: 2px solid var(--star); border-radius: 12px; padding: 10px 14px; background: var(--surface); margin: 8px 0; }
+.lab-card.new { animation: pop 0.5s ease-out; }
+@keyframes pop { from { transform: scale(0.92); opacity: 0.3; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .lab-card.new { animation: none; } }
+.lab-card-head { color: var(--star); font-size: 15px; margin-bottom: 4px; }
+.lab-card p { margin: 6px 0; font-size: 14px; }
+.lab-log-list { padding-left: 18px; margin: 0; color: var(--text-2); }
+.missions { padding-left: 0; list-style: none; margin: 0 0 10px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.missions li.done b { color: var(--star); }
+.dex { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
+.dex-item { font: inherit; font-size: 12px; padding: 6px; border-radius: 8px; border: 1px dashed var(--border); color: var(--muted); text-align: center; min-height: 34px; display: flex; align-items: center; justify-content: center; }
+.dex-item.got { border: 1px solid var(--star); color: var(--text); background: var(--surface); cursor: pointer; }

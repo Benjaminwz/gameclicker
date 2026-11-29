@@ -7,7 +7,8 @@ const KEY = 'gsat-science:v1';
 function fresh() {
   // lessons[id]  ：上課狀態 { status, step, quizScore, at }
   // practice[id] ：學測練習 { best: {score, max, stars, at}, attempts, last: {score, max}, wrong: [題目 key...] }
-  return { version: 1, lessons: {}, practice: {}, lastRoute: null };
+  // lab.found   ：實驗室圖鑑裡已經發現的反應 id
+  return { version: 1, lessons: {}, practice: {}, lab: { found: [] }, lastRoute: null };
 }
 
 export function load() {
@@ -43,7 +44,7 @@ export function practiceState(state, id) {
 
 /** 進度 → 文字（JSON 轉 UTF-8 再 base64，方便複製貼上）。 */
 export function exportCode(state) {
-  const { lastRoute, ...rest } = state;
+  const { lastRoute, ...rest } = state; // 進度碼也包含實驗室圖鑑（rest.lab）
   const bytes = new TextEncoder().encode(JSON.stringify(rest));
   let bin = '';
   for (const b of bytes) bin += String.fromCharCode(b);
@@ -58,7 +59,7 @@ export function importCode(code) {
     const bin = atob(m[1].replace(/\s+/g, ''));
     const s = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
     if (!s || s.version !== 1 || typeof s.lessons !== 'object' || typeof s.practice !== 'object' || !s.lessons || !s.practice) return null;
-    return { ...fresh(), lessons: s.lessons, practice: s.practice };
+    return { ...fresh(), lessons: s.lessons, practice: s.practice, lab: { found: Array.isArray(s.lab?.found) ? s.lab.found.filter((x) => typeof x === 'string') : [] } };
   } catch {
     return null;
   }
@@ -95,6 +96,8 @@ export function mergeStates(a, b) {
     const best = !bx ? by : !by ? bx : (by.score / by.max > bx.score / bx.max + 1e-9 ? by : bx);
     out.practice[id] = { best: clone(best), attempts: Math.max(x.attempts ?? 0, y.attempts ?? 0), last: clone(recent.last), wrong: clone(recent.wrong ?? []) };
   }
+  // 實驗室圖鑑：兩邊發現的都留著（聯集）
+  out.lab = { found: [...new Set([...(a?.lab?.found ?? []), ...(b?.lab?.found ?? [])])].sort() };
   return out;
 }
 
@@ -104,4 +107,4 @@ const stable = (x) => (Array.isArray(x) ? `[${x.map(stable).join(',')}]`
   : JSON.stringify(x ?? null));
 
 /** 兩份進度的內容是否一樣（不比 lastRoute，也不管鍵的順序）。 */
-export const sameProgress = (a, b) => stable([a?.lessons ?? {}, a?.practice ?? {}]) === stable([b?.lessons ?? {}, b?.practice ?? {}]);
+export const sameProgress = (a, b) => stable([a?.lessons ?? {}, a?.practice ?? {}, [...(a?.lab?.found ?? [])].sort()]) === stable([b?.lessons ?? {}, b?.practice ?? {}, [...(b?.lab?.found ?? [])].sort()]);
