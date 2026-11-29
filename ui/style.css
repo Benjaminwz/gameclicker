@@ -103,6 +103,7 @@ a { color: var(--accent-ink); }
 .nav a[aria-current="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .star-total { font-weight: 700; color: var(--star); font-variant-numeric: tabular-nums; }
 .offline-badge { font-size: 12px; color: var(--good); }
+.offline-badge.muted { color: var(--muted); cursor: help; }
 .countdown { font-size: 13px; color: var(--text-2); }
 @media (max-width: 600px) {
   .topbar { padding: 10px 16px; gap: 10px; }

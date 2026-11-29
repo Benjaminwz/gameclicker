@@ -185,14 +185,15 @@ export default {
             w: 460, h: 220, xmin: -8, xmax: 8, ymin: 0, ymax: 1.25, xticks: [-8, -6, -4, -2, 0, 2, 4, 6, 8], yticks: [0, 0.5, 1],
             xlabel: '屏幕上的位置 y（mm）', ylabel: '相對強度', fmtY: (v) => v.toFixed(1), n: 800,
             series: [
-              { fn: I(FIG.red), color: 'var(--wave-2)', label: '甲', labelAt: -3.25 },
-              { fn: I(FIG.blue), color: 'var(--wave)', label: '乙', labelAt: 2.25 },
+              // 兩條線都用中性色（實線／虛線），顏色不能洩漏答案：要從亮紋間距判斷
+              { fn: I(FIG.red), color: 'var(--text)', label: '甲', labelAt: -3.25 },
+              { fn: I(FIG.blue), color: 'var(--text-2)', label: '乙', labelAt: 2.25, dash: true },
             ],
           });
         },
         items: [
           { type: 'single', q: '曲線甲、乙分別是哪一種色光？', options: ['甲是紅光、乙是藍光', '甲是藍光、乙是紅光', '兩者都是紅光', '兩者都是藍光', '無法判斷'], answer: 0, explain: '甲的亮紋間距較大（約 3.3 mm）、乙較小（約 2.3 mm）；波長較長的紅光間距較大。' },
-          { type: 'single', q: '若改用白光照射同一組雙狹縫，屏幕中央（y = 0）的顏色最可能是？', options: ['白色', '紅色', '藍色', '黑色', '綠色'], answer: 0, explain: '中央到兩縫的程差為 0，所有波長都是建設性干涉，疊起來是白色。' },
+          { type: 'single', q: '若改用白光照射同一組雙狹縫，屏幕中央（y = 0）的顏色最可能是？', options: ['綠色', '紅色', '藍色', '黑色', '白色'], answer: 4, explain: '中央到兩縫的程差為 0，所有波長都是建設性干涉，疊起來是白色。' },
           {
             type: 'written', points: 3, q: '為什麼楊氏雙狹縫實驗被視為光具有波動性的證據？',
             ref: '屏幕上出現亮暗相間的條紋。暗紋處，兩條縫傳來的光疊加後互相抵消（破壞性干涉）——「光加光變暗」只有波的疊加才做得到。若光只是古典的粒子，屏幕上只會有縫後面的亮帶，不會出現規律的暗紋。',

@@ -96,8 +96,9 @@ export class SpectrumBar extends Anim {
       } else {
         ctx.fillStyle = b.color; ctx.globalAlpha = 0.55; ctx.fillRect(x0, top, x1 - x0, h); ctx.globalAlpha = 1;
       }
-      const label = b.id === 'visible' ? '可見' : b.name;
-      this.text(label, (x0 + x1) / 2, top + h + 16, { size: 11, align: 'center', color: c.text2, weight: b.id === bandOf(this.lambda).id ? 700 : 400 });
+      // 可見光在對數軸上很窄，標籤放低一行，才不會和紫外線的字疊在一起
+      const label = b.id === 'visible' ? '↑ 可見光' : b.name;
+      this.text(label, (x0 + x1) / 2, top + h + (b.id === 'visible' ? 32 : 16), { size: 11, align: 'center', color: c.text2, weight: b.id === bandOf(this.lambda).id ? 700 : 400 });
     }
     ctx.strokeStyle = c.border; ctx.strokeRect(left, top, right - left, h);
     // 刻度：每 10 倍一格

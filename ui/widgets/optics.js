@@ -78,9 +78,11 @@ export class Huygens extends Anim {
         for (const [x, y] of pts) { ctx.beginPath(); ctx.arc(x, y, travelled + this.lam, -Math.PI / 2, Math.PI / 2); ctx.stroke(); }
         ctx.globalAlpha = 1;
       }
-      this.text(`缺口 ${g} px ／ 波長 ${this.lam} px`, bx + 10, 18, { size: 12, color: c.text2 });
+      this.text(`缺口 ${g} px ／ 波長 ${this.lam} px`, bx + 10, H - 8, { size: 12, color: c.text2 });
+      this.text('缺口上的每一點都是新波源 → 波繞到擋板後面', bx + 10, 18, { size: 12, color: c.text2 });
+      return;
     }
-    this.text(this.mode === 'gap' ? '缺口上的每一點都是新波源 → 波繞到擋板後面' : '紫色：子波（每一點發出的小圓）　藍色粗線：包絡線＝新的波前', 12, H - 6, { size: 12, color: c.text2 });
+    this.text('紫色：子波（每一點發出的小圓）　藍色粗線：包絡線＝新的波前', 12, H - 6, { size: 12, color: c.text2 });
   }
 
   _wavefrontWithWavelets(ctx, pts, r, envelope, oldFront) {
@@ -138,7 +140,7 @@ export function refraction(parent, opts = {}) {
     ctx.strokeStyle = c.text; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, yb); ctx.lineTo(W, yb); ctx.stroke();
     ctx.strokeStyle = c.text2; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(xP, 8); ctx.lineTo(xP, H - 8); ctx.stroke(); ctx.setLineDash([]);
-    f.text('法線', xP + 4, 18, { size: 11, color: c.text2 });
+    f.text('法線', xP + 4, 18, { bg: true, size: 11, color: c.text2 });
     const L = Math.min(W, H) * 0.42;
     // 入射、反射、折射三條射線（射線和波前垂直）
     f.arrow(xP - L * Math.sin(th1), yb - L * Math.cos(th1), xP - 6 * Math.sin(th1), yb - 6 * Math.cos(th1), { color: c.text, width: 2.5 });
@@ -147,13 +149,13 @@ export function refraction(parent, opts = {}) {
     // 角度弧
     ctx.strokeStyle = c.accentInk; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(xP, yb, 34, -Math.PI / 2 - th1, -Math.PI / 2); ctx.stroke();
-    f.text(`θ₁ = ${p.theta1.toFixed(0)}°`, xP - 40, yb - 40, { size: 13, weight: 700, color: c.accentInk, align: 'right' });
+    f.text(`θ₁ = ${p.theta1.toFixed(0)}°`, xP - 40, yb - 40, { bg: true, size: 13, weight: 700, color: c.accentInk, align: 'right' });
     if (th2 !== null) {
       ctx.beginPath(); ctx.arc(xP, yb, 34, Math.PI / 2 - th2, Math.PI / 2); ctx.stroke();
-      f.text(`θ₂ = ${(th2 / DEG).toFixed(1)}°`, xP + 40, yb + 50, { size: 13, weight: 700, color: c.accentInk });
-    } else f.text('全反射：沒有折射波（延伸）', xP + 12, yb + 40, { size: 13, weight: 700, color: c.warn });
-    f.text(`介質 1　n₁ = ${p.n1.toFixed(2)}　v₁ = c/${p.n1.toFixed(2)}`, 10, yb - 10, { size: 12, color: c.text, weight: 600 });
-    f.text(`介質 2　n₂ = ${p.n2.toFixed(2)}　v₂ = c/${p.n2.toFixed(2)}`, 10, yb + 20, { size: 12, color: c.text, weight: 600 });
+      f.text(`θ₂ = ${(th2 / DEG).toFixed(1)}°`, xP + 40, yb + 50, { bg: true, size: 13, weight: 700, color: c.accentInk });
+    } else f.text('全反射：沒有折射波（延伸）', xP + 12, yb + 40, { bg: true, size: 13, weight: 700, color: c.warn });
+    f.text(`介質 1　n₁ = ${p.n1.toFixed(2)}　v₁ = c/${p.n1.toFixed(2)}`, 10, yb - 10, { bg: true, size: 12, color: c.text, weight: 600 });
+    f.text(`介質 2　n₂ = ${p.n2.toFixed(2)}　v₂ = c/${p.n2.toFixed(2)}`, 10, yb + 20, { bg: true, size: 12, color: c.text, weight: 600 });
   };
   field = new Field(parent, { compute, overlay, height: opts.height ?? 340, cell: 3, period: 1.6, label: '斜射到界面的波：入射、反射、折射' });
   const api = {
@@ -212,15 +214,19 @@ export class Race extends Anim {
       this.text(this.model === 'particle' ? '✗ 微粒說的預測和實驗不符' : '✓ 波動說的預測和實驗相符', 12, 184, { size: 14, weight: 700, color: this.model === 'particle' ? c.bad : c.good });
     }
     // 下半：界面上的速度分解
-    const by = H - 70, bx = W * 0.5;
-    ctx.strokeStyle = c.text; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(bx - 150, by); ctx.lineTo(bx + 150, by); ctx.stroke();
-    this.text('空氣', bx - 150, by - 6, { size: 11, color: c.muted });
-    this.text('水', bx - 150, by + 16, { size: 11, color: c.muted });
+    // 圖放左邊、說明文字放右邊（窄螢幕時文字才不會超出畫面）
+    const by = H - 70, bx = Math.min(W * 0.5, 130);
+    ctx.strokeStyle = c.text; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(bx - 110, by); ctx.lineTo(bx + 110, by); ctx.stroke();
+    this.text('空氣', bx - 110, by - 6, { size: 11, color: c.muted });
+    this.text('水', bx - 110, by + 16, { size: 11, color: c.muted });
     const th1 = this.theta1 * DEG, sc = 50;
     this.arrow(bx - sc * Math.sin(th1), by - sc * Math.cos(th1), bx, by, { color: c.wave, width: 2 });
     const v2 = vWater * sc;
     this.arrow(bx, by, bx + v2 * Math.sin(s.th2), by + v2 * Math.cos(s.th2), { color: this.model === 'particle' ? c.wave2 : c.wave, width: 2 });
-    this.text(`折射角都是 ${(s.th2 / DEG).toFixed(1)}°（兩個理論都能解釋偏向法線）`, bx + 30, by + 34, { size: 11, color: c.text2 });
-    this.text(this.model === 'particle' ? '微粒說：水「吸引」光粒子，垂直分量變大 → 速度變大' : '波動說：波前在水中走得慢 → 波前轉彎', bx + 30, by + 50, { size: 11, color: c.text2 });
+    const tx = bx + 120;
+    this.text(`折射角都是 ${(s.th2 / DEG).toFixed(1)}°`, tx, by - 8, { size: 12, color: c.text, weight: 600 });
+    this.text('（兩個理論都能解釋偏向法線）', tx, by + 8, { size: 11, color: c.text2 });
+    this.text(this.model === 'particle' ? '微粒說：水「吸引」光粒子' : '波動說：波前在水中走得慢', tx, by + 28, { size: 11, color: c.text2 });
+    this.text(this.model === 'particle' ? '→ 垂直分量變大 → 速度變大' : '→ 波前轉彎，速度變小', tx, by + 44, { size: 11, color: c.text2 });
   }
 }

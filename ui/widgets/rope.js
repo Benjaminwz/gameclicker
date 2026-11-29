@@ -70,10 +70,14 @@ export class Rope extends Anim {
   measureCrests(x0, x1) {
     const n = 800, xs = [], ys = [];
     for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n; xs.push(x); ys.push(this.disp(x)); }
-    const peaks = [];
+    const peaks = [], troughs = [];
     const amax = Math.max(...ys.map(Math.abs));
-    for (let i = 1; i < n; i++) if (ys[i] > ys[i - 1] && ys[i] >= ys[i + 1] && ys[i] > 0.6 * amax) peaks.push(xs[i]);
-    return peaks;
+    for (let i = 1; i < n; i++) {
+      if (ys[i] > ys[i - 1] && ys[i] >= ys[i + 1] && ys[i] > 0.6 * amax) peaks.push(xs[i]);
+      if (ys[i] < ys[i - 1] && ys[i] <= ys[i + 1] && ys[i] < -0.6 * amax) troughs.push(xs[i]);
+    }
+    // 兩個波峰之間、或兩個波谷之間都是一個波長；這段裡找不到兩個波峰時改用波谷
+    return peaks.length >= 2 ? peaks : troughs;
   }
 
   render(ctx, W, H) {
@@ -104,7 +108,7 @@ export class Rope extends Anim {
     const handY = midY - (this.mode === 'transverse' ? s0 * sy : 0);
     ctx.fillStyle = c.wave3;
     ctx.beginPath(); ctx.arc(handX, handY, 8, 0, Math.PI * 2); ctx.fill();
-    this.text('波源', left - 18, H - 10, { size: 11, align: 'center' });
+    this.text('波源', left - 18, 18, { size: 11, align: 'center', color: c.wave3, weight: 600 });
 
     const N = 64; // 彈簧圈數
     if (this.mode === 'transverse') {
@@ -176,8 +180,9 @@ export class Rope extends Anim {
       const spans = [];
       const reach = Math.min(regionEnd, this.t * this.v);
       if (!this.v2) {
+        // 量最靠近波源的兩個波峰：改頻率之後，新的波長最先出現在這裡
         const pk = this.measureCrests(0.05, Math.min(reach, this.L) - 0.05);
-        if (pk.length >= 2) spans.push([pk[pk.length - 2], pk[pk.length - 1], 'λ']);
+        if (pk.length >= 2) spans.push([pk[0], pk[1], 'λ']);
       } else {
         const pk1 = this.measureCrests(0.05, this.xb - 0.05);
         if (pk1.length >= 2) spans.push([pk1[0], pk1[1], 'λ₁']);

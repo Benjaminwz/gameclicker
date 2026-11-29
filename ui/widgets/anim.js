@@ -60,6 +60,8 @@ export class Anim {
     this._mq?.addEventListener?.('change', this._onTheme);
     this._resize();
     this._raf = requestAnimationFrame((t) => this._tick(t));
+    // 除錯用：目前畫面上的動畫都登記在這裡，可以在主控台用 __gsatStep(秒數) 直接推進物理時間
+    (globalThis.__gsatAnims ??= new Set()).add(this);
   }
 
   setLabel(text) { this.canvas.setAttribute('aria-label', text); }
@@ -132,17 +134,35 @@ export class Anim {
     this._mq?.removeEventListener?.('change', this._onTheme);
     this.onDestroy?.();
     this.canvas.remove();
+    globalThis.__gsatAnims?.delete(this);
+  }
+
+  /** 除錯／測試用：不靠畫面更新，直接讓物理時間前進 sec 秒（每步 1/60 秒），再畫一次。 */
+  advance(sec) {
+    const n = Math.round(sec * 60);
+    for (let i = 0; i < n; i++) { const dt = this.timeScale / 60; this.t += dt; this.update?.(dt); }
+    this.refresh();
   }
 
   // ── 畫圖小工具 ──
   font(size = 12, weight = 400) { return `${weight} ${size}px ${this.c.font || 'system-ui'}`; }
 
-  text(str, x, y, { size = 12, weight = 400, color = this.c.text2, align = 'left', base = 'alphabetic' } = {}) {
+  /** 寫字。bg: true 時先墊一塊半透明底色（字壓在彩色的波場上才看得清楚）。 */
+  text(str, x, y, { size = 12, weight = 400, color = this.c.text2, align = 'left', base = 'alphabetic', bg = false } = {}) {
     const ctx = this.ctx;
     ctx.font = this.font(size, weight);
-    ctx.fillStyle = color;
     ctx.textAlign = align;
     ctx.textBaseline = base;
+    if (bg) {
+      const w = ctx.measureText(str).width;
+      const x0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+      ctx.save();
+      ctx.globalAlpha = 0.82;
+      ctx.fillStyle = this.c.plotBg;
+      ctx.fillRect(x0 - 4, y - size - 1, w + 8, size + 7);
+      ctx.restore();
+    }
+    ctx.fillStyle = color;
     ctx.fillText(str, x, y);
   }
 

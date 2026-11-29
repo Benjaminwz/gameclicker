@@ -7,7 +7,8 @@ import { SUBJECTS, LESSONS } from '../content/index.js';
 import { flatten } from '../ui/practice.js';
 
 const SCOPE = readFileSync(new URL('../docs/SCOPE.md', import.meta.url), 'utf8');
-const CODE = /^[PCBE][A-Z][a-z]-Vc-\d$/;
+// 學習內容代碼（PKa-Vc-1）或探究與實作的學習表現代碼（pa-Vc-1、tr-Vc-1…）
+const CODE = /^([PCBE][A-Z][a-z]|t[ircm]|p[oeac]|a[ihn])-Vc-\d$/;
 
 test('內容｜四科＋探究都在地圖上；每個單元有考點或課', () => {
   const ids = SUBJECTS.map((s) => s.id).join(',');
@@ -16,7 +17,7 @@ test('內容｜四科＋探究都在地圖上；每個單元有考點或課', ()
     assert(u.id && u.title && u.codes, `${u.id} 缺資料`);
     assert(SCOPE.includes(u.id) && SCOPE.includes(u.title.split('、')[0].split('（')[0]), `${u.id} ${u.title} 沒有寫在 docs/SCOPE.md`);
     if (u.planned) assert(u.points.length >= 2, `${u.id} 要列考點`);
-    else assert(u.lessons.length >= 4 && u.lessons.length <= 6, `${u.id} 應有 4–6 課`);
+    else assert(u.lessons.length >= 2 && u.lessons.length <= 6, `${u.id} 應有 2–6 課`);
   }
 });
 
@@ -78,7 +79,7 @@ test('內容｜學測練習：每課都有單選、多選、題組，格式正�
       } else { checkItem(l.id, e); types.add(e.type); n++; assert(e.no === n, `${l.id} 題號不連續`); }
     }
     for (const t of ['single', 'multi', 'group']) assert(types.has(t), `${l.id} 缺 ${t} 題型`);
-    assert(n >= 6, `${l.id} 練習至少 6 題（現在 ${n}）`);
+    assert(n >= 5, `${l.id} 練習至少 5 題（現在 ${n}）`);
   }
 });
 

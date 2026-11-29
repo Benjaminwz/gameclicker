@@ -86,7 +86,7 @@ export default {
       try: '把「介質 2 的波速」拉到 0.50 m/s：右邊的波長變一半，但兩邊量到的頻率一樣。再拉到 2.00 m/s，波長變兩倍。',
       build(stage) {
         const { visual, controls } = panel(stage);
-        const rope = new Rope(visual, { v: 1, v2: 0.5, f: 0.6, A: 0.2, L: 4.4, probeX: 3.3, noTrace: true });
+        const rope = new Rope(visual, { v: 1, v2: 0.5, f: 0.8, A: 0.2, L: 4.4, probeX: 3.3, noTrace: true });
         const out = readout(controls);
         const show = liveText(out);
         rope.update = ((up) => (dt) => {
@@ -98,7 +98,7 @@ export default {
             `<p class="eq">λ₂ / λ₁ = v₂ / v₁ = ${(rope.v2 / rope.v).toFixed(2)}</p>`);
         })(rope.update);
         slider(controls, { label: '介質 2 的波速', min: 0.4, max: 2, step: 0.05, value: 0.5, format: (v) => `${v.toFixed(2)} m/s`, onInput: (v) => rope.set('v2', v) });
-        slider(controls, { label: '頻率 f', min: 0.3, max: 1.2, step: 0.05, value: 0.6, format: (v) => `${v.toFixed(2)} Hz`, onInput: (v) => { rope.f = v; } });
+        slider(controls, { label: '頻率 f', min: 0.3, max: 1.2, step: 0.05, value: 0.8, format: (v) => `${v.toFixed(2)} Hz`, onInput: (v) => { rope.f = v; } });
         toggle(controls, { label: '顯示反射波（延伸）', value: false, onChange: (v) => rope.set('reflect', v) });
         rope.playButton(controls);
         return () => rope.destroy();

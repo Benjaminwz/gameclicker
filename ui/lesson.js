@@ -9,6 +9,13 @@ import { parseNum } from './format.js';
 import { scoreNumber } from './scoring.js';
 import { el } from './dom.js';
 
+/** 洗牌（費雪–耶茲）：每一種排列出現的機會一樣。回傳新陣列。 */
+function shuffled(a) {
+  const b = a.slice();
+  for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+  return b;
+}
+
 /** 「考點」小卡：學測考什麼、常見陷阱。地圖、課程、練習都會用到。 */
 export function examBox(lesson, { open = true } = {}) {
   const ex = lesson.exam;
@@ -152,7 +159,11 @@ export class LessonPlayer {
       const name = `q-${l.id}-${k}`;
       const legend = el('legend', { html: `${k + 1}. ${q.q}` });
       if (q.type === 'choice') {
-        const opts = q.options.map((o, j) => el('label', { class: 'opt' }, el('input', { type: 'radio', name, value: String(j) }), el('span', { html: o })));
+        // 每次出題都把選項打亂（課程檔裡正確答案常寫在第一個，不打亂的話會變成「猜 A 就對」）。
+        // radio 的 value 仍是原本的編號，所以批改不用改；「以上…」這類選項固定放最後。
+        const order = shuffled(q.options.map((_, j) => j).filter((j) => !/^以上/.test(q.options[j])))
+          .concat(q.options.map((_, j) => j).filter((j) => /^以上/.test(q.options[j])));
+        const opts = order.map((j) => el('label', { class: 'opt' }, el('input', { type: 'radio', name, value: String(j) }), el('span', { html: q.options[j] })));
         return { q, box: el('fieldset', { class: 'q' }, legend, ...opts), read: () => { const c = this.body.querySelector(`input[name="${name}"]:checked`); return c ? Number(c.value) : null; } };
       }
       const input = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', 'aria-label': `第 ${k + 1} 題的答案` });

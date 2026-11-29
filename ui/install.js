@@ -29,15 +29,26 @@ async function cacheLoadedFiles() {
 export function setupInstall(button, badge) {
   // 1) 註冊 service worker（只有 http://localhost 或 https 才可以）
   const okHost = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-  if ('serviceWorker' in navigator && okHost) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-  }
+  // 離線要「兩樣都有」才成立：service worker 註冊成功（沒開伺服器時由它回應）＋檔案都存進快取
+  const swReady = ('serviceWorker' in navigator && okHost)
+    ? navigator.serviceWorker.register('sw.js').then(() => true).catch(() => false)
+    : Promise.resolve(false);
   // 2) 等所有模組都載入完，把它們存起來（伺服器有開的時候才會成功；沒開時就用之前存的）
   window.addEventListener('load', () => {
-    setTimeout(() => {
-      cacheLoadedFiles()
-        .then((n) => { if (n > 0 && badge) { badge.textContent = '✓ 可離線使用'; badge.title = `已存好 ${n} 個檔案；沒開伺服器也能玩`; badge.classList.remove('hidden'); } })
-        .catch(() => {});
+    setTimeout(async () => {
+      try {
+        const [sw, n] = await Promise.all([swReady, cacheLoadedFiles()]);
+        if (!badge) return;
+        if (sw && n > 0) {
+          badge.textContent = '✓ 可離線使用';
+          badge.title = `已存好 ${n} 個檔案；沒開伺服器也能玩`;
+        } else {
+          badge.textContent = '目前只能連線玩';
+          badge.title = '這個瀏覽器沒有啟用離線功能（service worker）。請用 Chrome 或 Edge 開 play.bat 的網址，再按「安裝成 App」。';
+          badge.classList.add('muted');
+        }
+        badge.classList.remove('hidden');
+      } catch { /* 沒有離線功能也能玩 */ }
     }, 1500);
   });
 

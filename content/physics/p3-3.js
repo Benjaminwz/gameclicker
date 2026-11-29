@@ -65,7 +65,7 @@ export default {
             ? `<p class="warn-line">sinθ₂ = sinθ₁ × n₁/n₂ = ${(s1 * p.n1 / p.n2).toFixed(2)} &gt; 1：不可能，光全部反射回去（全反射，延伸內容）。</p>`
             : `<div class="meter"><span class="meter-label">入射角 θ₁ → 折射角 θ₂</span><span class="meter-value">${p.theta1.toFixed(0)}° → ${(th2 / DEG).toFixed(1)}°</span></div>` +
               `<p class="eq">sinθ₁ / sinθ₂ = ${s1.toFixed(3)} / ${Math.sin(th2).toFixed(3)} = ${p.theta1 === 0 ? '（正向入射，不偏折）' : (s1 / Math.sin(th2)).toFixed(3)}</p>` +
-              `<p class="eq">v₁ / v₂ = λ₁ / λ₂ = n₂ / n₁ = ${(p.n2 / p.n1).toFixed(3)}　｜　反射掉的能量約 ${(r.reflectance() * 100).toFixed(1)}%</p>`);
+              `<p class="eq">v₁ / v₂ = λ₁ / λ₂ = n₂ / n₁ = ${(p.n2 / p.n1).toFixed(3)}　｜　反射約 ${(r.reflectance() * 100).toFixed(1)}%（標量波模型；真實的光斜射時還和偏振有關）</p>`);
         };
         slider(controls, { label: '入射角 θ₁', min: 0, max: 80, step: 1, value: 40, format: (v) => `${v}°`, onInput: (v) => { r.set('theta1', v); show(); } });
         choice(controls, { label: '介質', value: 'air-water', options: Object.entries(MEDIA).map(([value, m]) => ({ value, text: m.text })), onChange: (k) => { r.set('n1', MEDIA[k].n1); r.set('n2', MEDIA[k].n2); show(); } });
@@ -130,8 +130,8 @@ export default {
     items: [
       {
         type: 'single', q: '在水波槽中，水波由深水區斜向進入淺水區（淺水區波速較慢）。下列關於波的變化何者正確？',
-        options: ['波長變短，行進方向偏向法線', '波長變長，行進方向偏離法線', '頻率變大，行進方向偏向法線', '波長不變，行進方向不變', '頻率變小，行進方向偏離法線'],
-        answer: 0, explain: '頻率不變；波速變慢 → 波長變短；由慢的一側較偏向法線（sinθ ∝ v）。',
+        options: ['頻率變大，行進方向偏向法線', '波長變長，行進方向偏離法線', '波長變短，行進方向偏向法線', '波長不變，行進方向不變', '頻率變小，行進方向偏離法線'],
+        answer: 2, explain: '頻率不變；波速變慢 → 波長變短；由慢的一側較偏向法線（sinθ ∝ v）。',
       },
       {
         type: 'multi', q: '一束單色光由空氣以入射角 θ（0° &lt; θ &lt; 90°）射入水中。下列敘述哪些正確？',

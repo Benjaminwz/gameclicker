@@ -47,7 +47,7 @@ export function twoSource(parent, opts = {}) {
     const s = src(f);
     for (const [i, [x, y]] of s.entries()) {
       ctx.fillStyle = c.text; ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
-      f.text(`S${i + 1}`, x - 10, y + 4, { size: 12, weight: 700, align: 'right', color: c.text });
+      f.text(`S${i + 1}`, x - 10, y + 4, { bg: true, size: 12, weight: 700, align: 'right', color: c.text });
     }
     if (probe) {
       ctx.strokeStyle = c.text; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
@@ -59,10 +59,10 @@ export function twoSource(parent, opts = {}) {
       const tag = i.kind === 'max' ? '建設性（腹線上）' : i.kind === 'min' ? '破壞性（節線上）' : '介於中間';
       const tx = Math.min(W - 10, probe[0] + 12), align = probe[0] > W - 200 ? 'right' : 'left';
       const bx = align === 'right' ? probe[0] - 12 : tx;
-      f.text(`程差 = ${i.delta.toFixed(2)} cm = ${i.ratio.toFixed(2)} λ`, bx, probe[1] - 12, { size: 12, weight: 700, color: c.text, align });
-      f.text(tag, bx, probe[1] + 22, { size: 12, weight: 600, color: c.wave3, align });
+      f.text(`程差 = ${i.delta.toFixed(2)} cm = ${i.ratio.toFixed(2)} λ`, bx, probe[1] - 12, { bg: true, size: 12, weight: 700, color: c.text, align });
+      f.text(tag, bx, probe[1] + 22, { bg: true, size: 12, weight: 600, color: c.wave3, align });
     }
-    f.text(`${p.mode === 'amp' ? '顏色越深 = 振動越大（時間平均）' : '紅 = 波峰、藍 = 波谷'}　｜　點水面放探針`, 10, H - 8, { size: 12, color: c.text2 });
+    f.text(`${p.mode === 'amp' ? '顏色越深 = 振動越大（時間平均）' : '紅 = 波峰、藍 = 波谷'}　｜　點水面放探針`, 10, H - 8, { bg: true, size: 12, color: c.text2 });
     p.onProbe?.(info(f));
   };
   const field = new Field(parent, { compute, overlay, height: opts.height ?? 340, cell: 3, period: 1.2, mode: p.mode, label: '雙波源水波槽' });

@@ -45,8 +45,8 @@ export function slit(parent, opts = {}) {
       for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(bx, my); ctx.lineTo(bx + L * Math.cos(th), my + s * L * Math.sin(th)); ctx.stroke(); }
     }
     ctx.setLineDash([]);
-    f.text(`缺口 a = ${p.aCm.toFixed(1)} cm、波長 λ = ${p.lamCm.toFixed(1)} cm、λ/a = ${(p.lamCm / p.aCm).toFixed(2)}`, 10, 18, { size: 12, weight: 600, color: c.text });
-    f.text(th === null ? 'λ ≥ a：沒有暗紋，波整個散開成半圓' : `虛線：第一暗紋 a sinθ = λ，θ = ${(th / DEG).toFixed(0)}°`, 10, H - 8, { size: 12, color: c.text2 });
+    f.text(`缺口 a = ${p.aCm.toFixed(1)} cm、波長 λ = ${p.lamCm.toFixed(1)} cm、λ/a = ${(p.lamCm / p.aCm).toFixed(2)}`, 10, 18, { bg: true, size: 12, weight: 600, color: c.text });
+    f.text(th === null ? 'λ ≥ a：沒有暗紋，波整個散開成半圓' : `虛線：第一暗紋 a sinθ = λ，θ = ${(th / DEG).toFixed(0)}°`, 10, H - 8, { bg: true, size: 12, color: c.text2 });
   };
   const field = new Field(parent, { compute, overlay, height: opts.height ?? 340, cell: 3, period: 1.3, label: '單狹縫繞射的水波槽' });
   return {
@@ -102,7 +102,7 @@ export class Doorway extends Anim {
     ctx.strokeStyle = c.wave; ctx.lineWidth = 2;
     for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(wx + 5, my); ctx.lineTo(wx + 5 + R * Math.cos(half), my + s * R * Math.sin(half)); ctx.stroke(); }
     // 躲在門旁邊的人（偏離門口方向 60°）
-    const ang = 60 * DEG, pr = Math.min(R * 0.6, 150);
+    const ang = 60 * DEG, pr = Math.min(R * 0.6, 150, (my - 40) / Math.sin(ang)); // 不要超出畫面上緣
     const px = wx + 5 + pr * Math.cos(ang), py = my - pr * Math.sin(ang);
     const reach = th === null || th >= ang;
     ctx.fillStyle = reach ? c.good : c.muted;
