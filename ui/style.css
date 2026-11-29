@@ -455,3 +455,47 @@ a.lesson-card:hover { border-color: var(--accent); box-shadow: 0 1px 0 var(--acc
 .dex { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
 .dex-item { font: inherit; font-size: 12px; padding: 6px; border-radius: 8px; border: 1px dashed var(--border); color: var(--muted); text-align: center; min-height: 34px; display: flex; align-items: center; justify-content: center; }
 .dex-item.got { border: 1px solid var(--star); color: var(--text); background: var(--surface); cursor: pointer; }
+
+/* 實驗室的分頁與實驗台（物理、生物、地科） */
+.lab-tabs { margin: 4px 0 12px; }
+.lab-tabs .seg-btn { padding: 8px 14px; font-size: 14px; }
+.lab-intro { color: var(--text-2); margin: 0 0 12px; }
+.station-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.station-item { text-align: left; font: inherit; color: var(--text); cursor: pointer; border: 1px solid var(--border); }
+.station-item:hover { border-color: var(--accent); }
+.station-item h3 { margin: 0 0 6px; font-size: 16px; }
+.station-item.done { border-color: var(--star); }
+.station-item.done h3 { color: var(--star); }
+.station-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.station-head h2 { margin: 0; font-size: 20px; }
+.station-badge { color: var(--star); font-weight: 700; }
+.station-level { margin: 0 0 10px; }
+.station-grid { display: grid; grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 820px) { .station-grid { grid-template-columns: minmax(0, 1fr); } .station-main { order: -1; } }
+.station-steps { padding-left: 20px; margin: 0 0 8px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+.station-steps li.done { color: var(--muted); }
+.station-steps li.done::marker { content: '✓ '; color: var(--good); }
+.station-ctl { display: flex; flex-direction: column; gap: 10px; }
+.station-ctl .ctl-name { min-width: 64px; }
+.station-read { margin-top: 8px; font-size: 14px; }
+.station-msg { min-height: 1.4em; margin: 6px 0 0; font-size: 14px; color: var(--text-2); }
+.station-msg.good { color: var(--good); }
+.station-msg.bad { color: var(--bad); }
+.station-data { margin-top: 14px; }
+.station-data h3 { margin: 12px 0 6px; font-size: 15px; }
+.station-plot svg { max-width: 100%; height: auto; }
+.table-scroll { overflow-x: auto; max-width: 100%; }
+.rh-table { max-height: 300px; overflow: auto; }
+.rh-table th, .rh-table td { text-align: center; padding: 2px 6px; font-variant-numeric: tabular-nums; }
+.rh-table thead th { position: sticky; top: 0; background: var(--surface); }
+.station-goals { list-style: none; padding: 0; margin: 0 0 8px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.station-goals li::before { content: '☐ '; color: var(--muted); }
+.station-goals li.done::before { content: '☑ '; color: var(--good); }
+.station-goals li.done { color: var(--good); }
+.station-ask { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+.station-ask.done { border-color: var(--good); }
+.station-ask > p:first-child { margin: 0 0 6px; font-weight: 600; }
+.station-ask .good { color: var(--good); }
+.station-ask .bad { color: var(--bad); }
+.num-input { width: 110px; font: inherit; padding: 5px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+.scope-pad { display: grid; grid-template-columns: repeat(3, auto); gap: 4px; justify-content: start; align-items: center; justify-items: center; }

@@ -69,6 +69,15 @@ export function svgPlot({ w = 420, h = 200, xmin, xmax, ymin, ymax, series, xtic
   if (ymin < 0 && ymax > 0) parts.push(`<line x1="${L}" x2="${w - R}" y1="${Y(0)}" y2="${Y(0)}" style="stroke: var(--text-2)"/>`);
   parts.push(`<line x1="${L}" x2="${L}" y1="${T}" y2="${h - B}" style="stroke: var(--text-2)"/>`);
   for (const s of series) {
+    // 實驗數據點：pts = [{x, y}]（超出範圍的點畫在邊上，空心表示「超出」）
+    if (s.pts) {
+      for (const p of s.pts) {
+        const out = p.y > ymax || p.y < ymin || p.x > xmax || p.x < xmin;
+        parts.push(`<circle cx="${X(Math.max(xmin, Math.min(xmax, p.x))).toFixed(1)}" cy="${Y(Math.max(ymin, Math.min(ymax, p.y))).toFixed(1)}" r="4.5" style="fill: ${out ? 'none' : s.color || 'var(--wave)'}; stroke: ${s.color || 'var(--wave)'}; stroke-width: 1.5"/>`);
+      }
+      if (s.label && s.pts.length) { const p = s.pts[s.pts.length - 1]; parts.push(`<text x="${X(Math.max(xmin, Math.min(xmax, p.x))) + 7}" y="${Y(Math.max(ymin, Math.min(ymax, p.y))) - 6}" style="fill: ${s.color || 'var(--wave)'}; font-weight: 700">${s.label}</text>`); }
+      continue;
+    }
     // 函數在某點沒有定義（例如庫侖力在 r = 0）時，把線斷開，不要硬連過去
     const runs = [[]];
     for (let i = 0; i <= n; i++) {

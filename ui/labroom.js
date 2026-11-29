@@ -10,6 +10,8 @@ import { REAGENTS, SHELVES, RULES, TESTS, FLAMES, MISSIONS, ALL_CARDS, missionDo
 import { INDICATORS, indicatorColor } from './widgets/lab.js';
 import { Anim } from './widgets/anim.js';
 import { el } from './dom.js';
+import { STATIONS, SUBJECTS, STATION_MISSIONS } from '../content/labroom/stations.js';
+import { openStation } from './stations.js';
 
 const IND = Object.fromEntries(INDICATORS.map((i) => [i.id, i]));
 const SUB = { 0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄', 5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉' };
@@ -130,7 +132,7 @@ export class LabRoom {
   constructor(root, { state, save, onChange }) {
     Object.assign(this, { root, state, save, onChange });
   }
-  leave() { this.beaker?.destroy(); this.beaker = null; }
+  leave() { this.beaker?.destroy(); this.beaker = null; this.station?.destroy(); this.station = null; }
   get found() { this.state.lab ??= { found: [] }; return new Set(this.state.lab.found); }
   discover(id, extra = '') {
     const f = this.found;
@@ -163,9 +165,12 @@ export class LabRoom {
   }
   react() {
     const b = this.beaker, has = (id) => (b.counts[id] ?? 0) > 0;
+    let again = true;
+    while (again) { again = false; // 有規則「產生」新物質（例如唾液把澱粉分解成醣）時，要再檢查一輪
     for (const rule of RULES) {
       if (b.reacted.has(rule.id)) continue;
       if (!rule.needs.every(has) || (rule.heat && !b.heat) || (rule.unless ?? []).some(has)) continue;
+      if (rule.dry && b.volume() > 0) continue; // 例如加熱銅線：燒杯裡有液體時看不到
       b.reacted.add(rule.id);
       const fx = rule.fx;
       if (fx.gas) { b.gas = fx.gas; b.gasUntil = b.t + (fx.slow ? 25 : 14); b.fast = !!fx.fast; }
@@ -176,8 +181,10 @@ export class LabRoom {
       if (fx.consume) b.consumed.add(fx.consume);
       if (fx.dT) b.dT += fx.dT;
       if (fx.shrink) b.shrink[fx.shrink] = b.shrink[fx.shrink] ?? 1;
+      if (fx.provides) { b.counts[fx.provides] = (b.counts[fx.provides] ?? 0) + 1; again = true; }
       this.log(`反應：${rule.name}`);
       this.discover(rule.id);
+    }
     }
     // 剛好中和：加了酚酞、強酸與強鹼一樣多份、沒有被其他反應用掉
     if (has('pp') && has('HCl') && b.counts.HCl === b.counts.NaOH && Math.abs(b.pH() - 7) < 1e-9) this.discover('exact-neutral');
@@ -197,12 +204,17 @@ export class LabRoom {
       else this.discover(`flame-${show}`);
       return;
     }
+    if (kind === 'match' && (b.counts.Mg ?? 0) > 0 && b.volume() === 0) {
+      b.flame = { color: [255, 255, 245], size: 2, until: b.t + 2.5, text: '刺眼的白光！' };
+      this.discover('mg-burn');
+      return;
+    }
     const t = TESTS.find((x) => x.tool === kind);
     if (gas === t.gas) {
-      b.flame = { color: kind === 'limewater' ? [240, 240, 240] : [255, 170, 40], size: kind === 'match' ? 1.6 : 1.3, until: b.t + 1.5, text: { splint: '復燃！', match: '啵！', limewater: '混濁了！' }[kind] };
+      b.flame = { color: kind === 'limewater' ? [240, 240, 240] : kind === 'litmus' ? [40, 90, 210] : [255, 170, 40], size: kind === 'match' ? 1.6 : 1.3, until: b.t + 1.5, text: { splint: '復燃！', match: '啵！', limewater: '混濁了！', litmus: '變藍了！' }[kind] };
       this.discover(t.id);
     } else {
-      const msg = { splint: gas === 'CO2' ? '線香的火星熄滅了（CO₂ 不助燃）' : '線香的火星沒有變化', match: gas === 'CO2' ? '火柴的火焰熄滅了（CO₂ 不可燃也不助燃）' : gas === 'O2' ? '火柴燒得更旺（氧氣助燃），但沒有爆鳴' : '火柴靜靜燒完，沒有爆鳴', limewater: '石灰水仍然澄清' }[kind];
+      const msg = { splint: gas === 'CO2' ? '線香的火星熄滅了（CO₂ 不助燃）' : '線香的火星沒有變化', match: gas === 'CO2' ? '火柴的火焰熄滅了（CO₂ 不可燃也不助燃）' : gas === 'O2' ? '火柴燒得更旺（氧氣助燃），但沒有爆鳴' : '火柴靜靜燒完，沒有爆鳴', limewater: '石灰水仍然澄清', litmus: '紅色石蕊試紙沒有變色' }[kind];
       this.log(`${msg}${gas ? '' : '（現在燒杯沒有在冒氣體）'}`);
     }
   }
@@ -218,7 +230,7 @@ export class LabRoom {
   }
   renderTools() {
     const b = this.beaker;
-    const T = [['splint', '帶火星的線香'], ['match', '點燃的火柴'], ['limewater', '通入澄清石灰水'], ['flame', '焰色反應'], ['heat', b?.heat ? '停止加熱' : '加熱'], ['reset', '倒掉重來']];
+    const T = [['splint', '帶火星的線香'], ['match', '點燃的火柴'], ['limewater', '通入澄清石灰水'], ['litmus', '濕潤的紅色石蕊試紙'], ['flame', '焰色反應'], ['heat', b?.heat ? '停止加熱' : '加熱'], ['reset', '倒掉重來']];
     this.toolsBox.replaceChildren(...T.map(([k, name]) => el('button', { class: 'btn small' + (k === 'reset' ? ' ghost' : ''), onclick: () => this.tool(k) }, name)));
   }
   renderSide() {
@@ -232,8 +244,52 @@ export class LabRoom {
       el('h3', {}, `任務 ★ ${done} / ${MISSIONS.length}`), el('ul', { class: 'missions' }, missions),
       el('h3', {}, `反應圖鑑 ${[...f].filter((id) => ALL_CARDS.includes(id)).length} / ${ALL_CARDS.length}`), el('div', { class: 'dex' }, dex));
   }
+  /** 實驗台完成時記進 state.lab.found（和化學圖鑑存在一起，跨裝置同步）。回傳是不是第一次完成。 */
+  discoverStation(id) {
+    if (this.found.has(id)) return false;
+    this.state.lab.found.push(id);
+    this.save(); this.onChange?.();
+    return true;
+  }
   show() {
     this.state.lab ??= { found: [] };
+    // 網址 #lab（化學）、#lab-phys（物理實驗列表）、#lab-exp-g（某個實驗台），重新整理後回到同一個地方
+    const m = location.hash.match(/^#\/?lab[-/]([\w-]+)/);
+    let tab = 'chem', station = null;
+    if (m) {
+      const st = STATIONS.find((s) => s.id === m[1]);
+      if (st) { tab = st.subject; station = st.id; } else if (['chem', ...SUBJECTS.map(([k]) => k)].includes(m[1])) tab = m[1];
+    }
+    this.tabBar = el('div', { class: 'seg lab-tabs', role: 'tablist', 'aria-label': '實驗室的分區' });
+    this.body = el('div', { class: 'lab-body' });
+    this.root.replaceChildren(el('div', { class: 'labroom' },
+      el('div', { class: 'map-head' }, el('h1', {}, '實驗室')), this.tabBar, this.body));
+    this.openTab(tab, station);
+  }
+  renderTabs(tab) {
+    const f = this.found;
+    const count = (k) => { const ss = STATIONS.filter((s) => s.subject === k); return ` ${ss.filter((s) => f.has(s.id)).length}/${ss.length}`; };
+    this.tabBar.replaceChildren(...[['chem', '化學反應台'], ...SUBJECTS].map(([k, name]) => el('button', { type: 'button', class: 'seg-btn', role: 'tab', 'aria-selected': String(k === tab), 'aria-checked': String(k === tab), onclick: () => this.openTab(k) }, name + (k === 'chem' ? '' : count(k)))));
+  }
+  openTab(tab, station = null) {
+    this.leave();
+    this.renderTabs(tab);
+    try { history.replaceState(null, '', tab === 'chem' ? '#lab' : `#lab-${station ?? tab}`); } catch { /* 有些內嵌環境不允許改網址 */ }
+    if (tab === 'chem') { this.showChem(this.body); return; }
+    if (station) {
+      this.station = openStation(this.body, station, { isDone: (id) => this.found.has(id), discover: (id) => { const n = this.discoverStation(id); this.renderTabs(tab); return n; }, back: () => this.openTab(tab) });
+      window.scrollTo?.({ top: 0 });
+      return;
+    }
+    const f = this.found, items = STATIONS.filter((s) => s.subject === tab), mission = STATION_MISSIONS.find((x) => x.id === `m-${tab}`);
+    const done = items.filter((s) => f.has(s.id)).length;
+    this.body.replaceChildren(
+      el('p', { class: 'lab-intro' }, '照真的實驗流程操作儀器、讀數、記錄數據、作圖，最後自己算出結果。答案用「你自己量到的數據」核對，讀數有一點誤差沒關係。'),
+      el('p', {}, el('b', { class: done === items.length ? 'star' : '' }, `${done === items.length ? '★' : '☆'} 任務：${mission.name}`), el('span', { class: 'muted' }, `　完成 ${done} / ${items.length} 個實驗`)),
+      el('div', { class: 'station-list' }, ...items.map((s) => el('button', { type: 'button', class: 'card station-item' + (f.has(s.id) ? ' done' : ''), onclick: () => this.openTab(tab, s.id) },
+        el('h3', {}, `${f.has(s.id) ? '✓ ' : ''}${s.name}`), el('p', { class: 'small' }, s.short), el('p', { class: 'small muted' }, `${s.steps.length} 個步驟・相關課程 ${s.lesson}`)))));
+  }
+  showChem(box) {
     const shelfTabs = el('div', { class: 'seg shelf-tabs', role: 'tablist' });
     const shelf = el('div', { class: 'shelf' });
     const showShelf = (k) => {
@@ -249,13 +305,12 @@ export class LabRoom {
     this.cardBox = el('div', { class: 'lab-card-box', 'aria-live': 'polite' });
     this.logBox = el('ul', { class: 'lab-log-list small' });
     this.side = el('aside', { class: 'lab-side card' });
-    this.root.replaceChildren(el('div', { class: 'labroom' },
-      el('div', { class: 'map-head' }, el('h1', {}, '實驗室'),
-        el('p', {}, '把藥品倒進燒杯、用工具檢驗。每發現一個新反應，圖鑑就多一張卡（附方程式、原理和學測怎麼考）；右邊的任務完成會拿到星星。不用怕炸掉：這裡的實驗都很安全。')),
+    box.replaceChildren(
+      el('p', { class: 'lab-intro' }, '把藥品倒進燒杯、用工具檢驗。每發現一個新反應，圖鑑就多一張卡（附方程式、原理和學測怎麼考）；右邊的任務完成會拿到星星。不用怕炸掉：這裡的實驗都很安全。'),
       el('div', { class: 'lab-grid' },
         el('section', { class: 'card lab-shelf' }, el('h3', {}, '藥品架'), shelfTabs, shelf),
         el('section', { class: 'card lab-bench' }, stage, this.toolsBox, this.cardBox, el('h3', {}, '實驗紀錄'), this.logBox),
-        this.side)));
+        this.side));
     this.beaker = new Beaker(stage);
     showShelf('acidbase');
     this.renderTools();

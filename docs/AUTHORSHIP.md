@@ -18,6 +18,8 @@
 | `content/index.js`、`content/kit.js` | 地圖資料（四科單元與考點）、寫課程用的工具 | |
 | `content/physics/p3-1.js` ～ `p3-6.js` | P3 波動、光及聲音 6 課：說明、考點、陷阱、小測驗、學測練習 | 練習題是原創題，沒有照抄歷屆試題 |
 | `tests/*.js` | 計分、物理、內容格式、答案重算 | `node tests/run.js` |
+| `content/labroom/data.js`、`ui/labroom.js` | 實驗室的化學反應台：39 種藥品、34 條反應規則、檢驗工具、焰色、18 個任務 | 方程式的原子守恆由 `tests/labroom.test.js` 檢查 |
+| `content/labroom/stations.js`、`ui/stations.js`、`sim/labsim.js` | 物理、生物、地科 10 個實驗台（頻閃測 g、折射率、電磁感應、顯微鏡、過氧化氫酶、葉盤、地震定位、乾濕球、寶特瓶造雲、放射性定年） | 公式與來源見 `docs/SCOPE.md` 4.5 節；標「示意」的曲線不是實測值 |
 | `tools/make_icons.py`、`icons/*` | App 圖示 | |
 
 ## 你寫的

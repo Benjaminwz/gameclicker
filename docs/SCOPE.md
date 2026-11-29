@@ -142,6 +142,23 @@ tr-Vc-1（推理論證）、tc-Vc-1（批判思辨）、tm-Vc-1（建立模型�
 
 ---
 
+## 4.5 實驗室：實驗台的事實依據與界線
+
+實驗室分成「化學反應台」（自由混合，規則與方程式在 `content/labroom/data.js`）和物理、生物、地科的 10 個實驗台（`content/labroom/stations.js`，數字全部由 `sim/labsim.js` 算，`tests/labsim.test.js` 獨立核對）。
+
+| 實驗台 | 用到的公式或數值 | 依據 | 界線（誠實標示） |
+|---|---|---|---|
+| 頻閃測 g | Δx = gT²、v–t 斜率 | 等加速度運動（國中工具） | 必修的重力場運動是定性；乒乓球的空氣阻力用 F ∝ v² 模型示意 |
+| 雷射測折射率 | sinθ₁ / sinθ₂ = n；水 1.33、壓克力 1.49、玻璃 1.52 | 司乃耳定律（P3-3 也用到） | 全反射是延伸，不出題 |
+| 磁鐵與線圈 | ε = −N dΦ/dt，Φ 用磁偶極在線圈軸上的公式 | 法拉第定律 | 必修只考定性；冷次定律方向屬選修 |
+| 複式顯微鏡 | 總倍率 = 目鏡 × 物鏡；視野直徑 = 視野數 18 mm ÷ 物鏡倍率 | 常見學生顯微鏡規格 | 洋蔥細胞長度是模擬值（0.25～0.32 mm） |
+| 過氧化氫酶 | 煮過的無活性、馬鈴薯較慢 | RSC Testing for enzymes | 溫度曲線是示意；最適溫度的確切值因來源與方法而異；酵素是國中內容 |
+| 葉盤浮沉 | 光強度 ∝ 1/d²（點光源）；NaHCO₃ 提供 CO₂ | Science Buddies 的 floating leaf disk | 速率曲線是示意 |
+| 地震定位 | d = (S − P) ÷ (1/Vs − 1/Vp)，Vp = 6、Vs = 3.5 km/s | 課本公式；115 學測第 8 題用 P、S 波速（6、3 km/s）算地震預警時間 | 假設淺源、地殼均勻 |
+| 乾濕球 | e = es(Tw) − 0.00066·P·(T − Tw)·(1 + 0.00115·Tw)；RH = e / es(T)；es 用 Magnus 式 | 美國國家氣象局公式；香港天文台的說明 | 表格是由公式算的（1 atm、通風），可能和課本的表差 1～2% |
+| 寶特瓶造雲 | T₂ = T₁ (P₂/P₁)^((γ−1)/γ)，γ = 1.4 | 理想氣體絕熱過程 | 顯示的是理想絕熱的理論值；真實瓶子降溫少很多 |
+| 放射性定年 | 每個原子每一小段時間以固定機率衰變；加權擬合 ln N | 放射性衰變的統計性質 | 同位素是虛構的（半衰期以分鐘計） |
+
 ## 5. 來源
 
 1. 大學入學考試中心，《學科能力測驗 自然考科考試說明（111 學年度起適用）》，108 年 9 月。
@@ -153,3 +170,8 @@ tr-Vc-1（推理論證）、tc-Vc-1（批判思辨）、tm-Vc-1（建立模型�
 4. 多選題計分的媒體整理（與官方原文一致，只作對照）：大學問 https://www.unews.com.tw/News/Info/9330
 
 練習題全部是自己出的原創題，形式模仿學測，沒有照抄歷屆試題。
+
+5. 乾濕球公式：美國國家氣象局（NWS El Paso）〈Relative Humidity and Dewpoint Temperature from Temperature and Wet-Bulb Temperature〉 https://www.weather.gov/media/epz/wxcalc/rhTdFromWetBulb.pdf
+6. 香港天文台〈談談相對濕度〉 https://www.hko.gov.hk/tc/education/meteorological-instruments/automatic-weather-stations/00714-Lets-talk-about-relative-humidity.html
+7. 英國皇家化學會（RSC）〈Testing for enzymes〉 https://edu.rsc.org/resources/testing-for-enzymes/425.article
+8. Science Buddies〈Photosynthesis: floating leaves〉 https://www.sciencebuddies.org/stem-activities/photosynthesis-floating-leaves
