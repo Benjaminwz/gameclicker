@@ -5,6 +5,8 @@
 //
 // 量的約定：每按一次藥品 = 倒入「一份」= 10 mL、0.1 M（固體則是一小匙）。pH 用這個約定估算。
 
+import { parseFormula } from '../../sim/chem.js';
+
 /** 藥品。ion：焰色反應看的金屬離子；kind：acid 強酸、weak 弱酸、base 強鹼、wbase 弱鹼；pH：單獨存在時的近似 pH。 */
 export const REAGENTS = {
   HCl: { name: '稀鹽酸', formula: 'HCl', shelf: 'acidbase', color: null, kind: 'acid' },
@@ -130,6 +132,142 @@ export const RULES = [
     card: { what: '看起來沒有變化，但加碘液不再那麼藍、加本氏液加熱會出現磚紅色。', why: '唾液裡的<b>澱粉酶</b>把澱粉分解成麥芽糖等還原醣（這裡簡化成葡萄糖）。酵素是生物的催化劑。', exam: '111-18：酵素是生化反應的催化劑；設計對照組驗證酵素的作用。' } },
 ];
 
+// ── 補上常見但前面沒寫到的反應：碳酸鹽遇酸、Fe³⁺ 的氧化還原與雙水解 ─────────────
+// dex：圖鑑卡的 id。幾條規則可以共用同一張卡（例如碳酸鈉遇鹽酸、遇白醋都是「碳酸鹽遇酸」）。
+RULES.push(
+  { id: 'carb-acid', name: '碳酸鈉＋鹽酸', needs: ['Na2CO3', 'HCl'], eq: [[[1, 'Na2CO3'], [2, 'HCl']], [[2, 'NaCl'], [1, 'H2O'], [1, 'CO2']]], fx: { gas: 'CO2', fast: true, useAcid: 2e-3 },
+    card: { what: '劇烈冒泡。', why: 'CO₃²⁻ + 2H⁺ → H₂O + CO₂。碳酸鹽和碳酸氫鹽遇酸都會放出 CO₂；一個碳酸根要用掉兩個 H⁺。弱酸（白醋）也可以，只是比較慢。', exam: '用「加酸冒泡、氣體使澄清石灰水混濁」檢驗碳酸根。' } },
+  { id: 'carb-vinegar', dex: 'carb-acid', name: '碳酸鈉＋白醋', needs: ['Na2CO3', 'vinegar'], eq: [[[1, 'Na2CO3'], [2, 'CH3COOH']], [[2, 'CH3COONa'], [1, 'H2O'], [1, 'CO2']]], fx: { gas: 'CO2' } },
+  { id: 'caco3-vinegar', dex: 'caco3-acid', name: '大理石＋白醋', needs: ['CaCO3', 'vinegar'], eq: [[[1, 'CaCO3'], [2, 'CH3COOH']], [[1, 'Ca(CH3COO)2'], [1, 'H2O'], [1, 'CO2']]], fx: { gas: 'CO2', slow: true, shrink: 'CaCO3' } },
+  { id: 'fe-i', name: '氯化鐵＋碘化鉀', needs: ['FeCl3', 'KI'], eq: [[[2, 'FeCl3'], [2, 'KI']], [[2, 'FeCl2'], [2, 'KCl'], [1, 'I2']]], fx: { tint: [150, 80, 30], consume: 'FeCl3', provides: 'iodine' },
+    card: { what: '溶液變成黃褐色；再加澱粉液會變成藍黑色。', why: 'Fe³⁺ 把 I⁻ 氧化成碘 I₂，自己被還原成 Fe²⁺。碘溶在水裡呈黃褐色，遇到澱粉變藍黑色，證明真的生成了碘。', exam: '氧化還原：Fe³⁺ 是氧化劑、I⁻ 是還原劑；用澱粉檢驗碘。' } },
+  { id: 'fe-carb', name: '氯化鐵＋碳酸鈉', needs: ['FeCl3', 'Na2CO3'], eq: [[[2, 'FeCl3'], [3, 'Na2CO3'], [3, 'H2O']], [[2, 'Fe(OH)3'], [6, 'NaCl'], [3, 'CO2']]], fx: { precip: [170, 85, 35], gas: 'CO2', consume: 'FeCl3' },
+    card: { what: '出現紅褐色沉澱，同時冒出氣泡。', why: 'Fe³⁺ 不會和 CO₃²⁻ 生成「碳酸鐵」：Fe³⁺ 讓水偏酸，碳酸根遇酸放出 CO₂，鐵則沉澱成紅褐色的 Fe(OH)₃（這叫雙水解，屬延伸內容）。', exam: '紅褐色沉澱判斷 Fe³⁺；不是任何陰陽離子都「直接配對」沉澱。' } },
+  { id: 'fe-hco3', dex: 'fe-carb', name: '氯化鐵＋小蘇打', needs: ['FeCl3', 'NaHCO3'], eq: [[[1, 'FeCl3'], [3, 'NaHCO3']], [[1, 'Fe(OH)3'], [3, 'NaCl'], [3, 'CO2']]], fx: { precip: [170, 85, 35], gas: 'CO2', consume: 'FeCl3' } },
+);
+// 酸、鹼被反應用掉的量（mol；給 beakerPH 用）。每份 = 10 mL、0.1 M = 1 × 10⁻³ mol。
+for (const [id, k, v] of [['zn-acid', 'useAcid', 1e-3], ['mg-acid', 'useAcid', 1e-3], ['fe-acid', 'useAcid', 1e-3], ['caco3-acid', 'useAcid', 1e-3], ['soda-acid', 'useAcid', 1e-3], ['cuoh2', 'useBase', 2e-3], ['feoh3', 'useBase', 3e-3]]) RULES.find((r) => r.id === id).fx[k] = v;
+
+// ── 由「溶解度規則」自動產生沉澱反應 ──────────────────────────────────────────
+// 為什麼：實驗室是自由混合的，任兩瓶都可能被倒在一起。一條條手寫一定會漏（例如硝酸銀加碳酸鈉），
+// 漏掉就會變成「明明會沉澱卻沒反應」的錯誤。所以把每瓶溶液拆成陽離子、陰離子，查難溶表，自動產生規則、自動配平。
+// 表裡沒有的組合視為可溶（看不到變化）；這是高中常用的溶解度規則，少數邊界情況（例如碳酸氫根）不處理。
+const CHARGE_C = { Na: 1, K: 1, Ag: 1, H: 1, Ba: 2, Pb: 2, Cu: 2, Zn: 2, Ca: 2, Fe: 3 };
+const CHARGE_A = { Cl: 1, OH: 1, HCO3: 1, NO3: 1, I: 1, SCN: 1, SO4: 2, CO3: 2 };
+const POLY = new Set(['OH', 'HCO3', 'NO3', 'SCN', 'SO4', 'CO3']);
+/** 溶液裡的陽離子、陰離子。 */
+export const IONS = { HCl: ['H', 'Cl'], NaOH: ['Na', 'OH'], NaHCO3: ['Na', 'HCO3'], NaCl: ['Na', 'Cl'], CuSO4: ['Cu', 'SO4'], ZnSO4: ['Zn', 'SO4'], AgNO3: ['Ag', 'NO3'], BaCl2: ['Ba', 'Cl'], Na2SO4: ['Na', 'SO4'], PbNO32: ['Pb', 'NO3'], KI: ['K', 'I'], FeCl3: ['Fe', 'Cl'], CaCl2: ['Ca', 'Cl'], KSCN: ['K', 'SCN'], Na2CO3: ['Na', 'CO3'] };
+const WHITE = [248, 248, 245];
+/** 難溶（slight：微溶）的組合與沉澱顏色。 */
+export const INSOLUBLE = {
+  'Ag-Cl': { color: WHITE }, 'Ag-I': { color: [245, 230, 150] }, 'Ag-SCN': { color: WHITE }, 'Ag-CO3': { color: [240, 232, 196] },
+  'Ag-OH': { color: [85, 60, 45], formula: 'Ag2O', name: '氧化銀', water: true, note: 'Ag⁺ 和 OH⁻ 先生成 AgOH，它不穩定，立刻變成棕黑色的 Ag₂O。' },
+  'Ag-SO4': { color: WHITE, slight: true },
+  'Ba-SO4': { color: WHITE }, 'Ba-CO3': { color: WHITE },
+  'Pb-I': { color: [250, 210, 40] }, 'Pb-Cl': { color: WHITE, slight: true }, 'Pb-SO4': { color: WHITE }, 'Pb-OH': { color: WHITE }, 'Pb-CO3': { color: WHITE },
+  'Cu-OH': { color: [90, 150, 225] }, 'Cu-CO3': { color: [80, 170, 150], note: '實際的沉澱是鹼式碳酸銅 Cu₂(OH)₂CO₃（孔雀石的成分），這裡簡化寫成 CuCO₃。' },
+  'Zn-OH': { color: WHITE, note: '氫氧化鈉加太多時，Zn(OH)₂ 會再溶解（兩性，屬選修）。' }, 'Zn-CO3': { color: WHITE, note: '實際的沉澱是鹼式碳酸鋅，這裡簡化寫成 ZnCO₃。' },
+  'Fe-OH': { color: [170, 85, 35] },
+  'Ca-CO3': { color: WHITE }, 'Ca-OH': { color: WHITE, slight: true }, 'Ca-SO4': { color: WHITE, slight: true },
+};
+/** 顏色的中文名稱（挑最接近的）。挑戰模式描述現象時用，不能說出物質的名字。 */
+const PALETTE = [['白色', WHITE], ['淡黃色', [242, 230, 185]], ['黃色', [250, 210, 40]], ['藍色', [90, 150, 225]], ['淡藍色', [120, 170, 235]], ['藍綠色', [80, 170, 150]], ['紅褐色', [172, 86, 40]], ['棕黑色', [85, 60, 45]], ['黑色', [30, 25, 25]], ['血紅色', [150, 10, 20]], ['紫色', [140, 70, 170]], ['藍黑色', [30, 30, 90]], ['淡綠色', [200, 225, 190]], ['磚紅色', [190, 70, 40]], ['橙紅色', [210, 120, 60]], ['黃褐色', [150, 80, 30]], ['銀白色', [225, 228, 235]], ['米白色', [235, 232, 215]]];
+export function colorName(rgb) {
+  let best = PALETTE[0], d0 = Infinity;
+  for (const p of PALETTE) { const d = p[1].reduce((s, v, i) => s + (v - rgb[i]) ** 2, 0); if (d < d0) { d0 = d; best = p; } }
+  return best[0];
+}
+const CAT_NAME = { Ag: '銀', Ba: '鋇', Pb: '鉛', Cu: '銅', Zn: '鋅', Ca: '鈣', Fe: '鐵' };
+const AN_NAME = { Cl: '氯化', OH: '氫氧化', CO3: '碳酸', SO4: '硫酸', I: '碘化', SCN: '硫氰化' };
+const SUP = { 1: '', 2: '²', 3: '³' };
+const SUBS = { 0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄', 5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉' };
+const sub = (f) => f.replace(/(?<=[A-Za-z)])(\d+)/g, (d) => [...d].map((c) => SUBS[c]).join(''));
+const ionText = (sym, z, sign) => `${sub(sym)}${SUP[z]}${sign}`;
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+/** 由陰陽離子組出化學式：Ag + CO3 → Ag2CO3、Pb + OH → Pb(OH)2。 */
+export function saltFormula(cat, an) {
+  const g = gcd(CHARGE_C[cat], CHARGE_A[an]), nc = CHARGE_A[an] / g, na = CHARGE_C[cat] / g;
+  return cat + (nc > 1 ? nc : '') + (POLY.has(an) && na > 1 ? `(${an})${na}` : an + (na > 1 ? na : ''));
+}
+/** 找最小的整數係數讓原子守恆（物種很少，直接試 1～6）。 */
+function balance(lhs, rhs) {
+  const all = [...lhs, ...rhs], atoms = all.map(parseFormula), keys = [...new Set(atoms.flatMap((a) => Object.keys(a)))];
+  let best = null;
+  const k = new Array(all.length).fill(1);
+  const rec = (i) => {
+    if (i === all.length) {
+      if (keys.every((el) => lhs.reduce((s, _, j) => s + k[j] * (atoms[j][el] ?? 0), 0) === rhs.reduce((s, _, j) => s + k[lhs.length + j] * (atoms[lhs.length + j][el] ?? 0), 0))) {
+        const sum = k.reduce((a, b) => a + b, 0); if (!best || sum < best.sum) best = { sum, k: k.slice() };
+      }
+      return;
+    }
+    for (let c = 1; c <= 6; c++) { k[i] = c; rec(i + 1); }
+  };
+  rec(0);
+  return best && [lhs.map((f, j) => [best.k[j], f]), rhs.map((f, j) => [best.k[lhs.length + j], f])];
+}
+const DEX_OF_PRECIP = { AgCl: 'agcl', AgI: 'agi', BaSO4: 'baso4', PbI2: 'pbi2', 'Cu(OH)2': 'cuoh2', 'Fe(OH)3': 'feoh3', CaCO3: 'hardwater' };
+const COLORED = { Cu: 'CuSO4', Fe: 'FeCl3' };
+{
+  const ids = Object.keys(IONS), explicit = new Set(RULES.map((r) => [...r.needs].sort().join('+')));
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+    const A = ids[i], B = ids[j];
+    if (explicit.has([A, B].sort().join('+'))) continue; // 已經手寫（卡片寫得比較完整）
+    for (const [X, Y] of [[A, B], [B, A]]) {
+      const [cat] = IONS[X], [, an] = IONS[Y], info = INSOLUBLE[`${cat}-${an}`];
+      if (!info) continue;
+      const P = info.formula ?? saltFormula(cat, an), other = saltFormula(IONS[Y][0], IONS[X][1]);
+      const eq = balance([saltFormula(...IONS[X]), saltFormula(...IONS[Y])], [P, other, ...(info.water ? ['H2O'] : [])]);
+      const cname = info.name ?? AN_NAME[an] + CAT_NAME[cat];
+      RULES.push({
+        id: `ppt:${A}+${B}:${P}`, dex: DEX_OF_PRECIP[P] ?? `ppt-${P}`, gen: true, title: `${cname}沉澱`,
+        name: `${REAGENTS[A].name}＋${REAGENTS[B].name}（${cname}沉澱）`, needs: [A, B], eq,
+        fx: { precip: info.color, slight: !!info.slight, ...(COLORED[cat] ? { consume: COLORED[cat] } : {}), ...(an === 'OH' ? { useBase: CHARGE_C[cat] * 1e-3 } : {}) },
+        card: { what: `出現${colorName(info.color)}沉澱${info.slight ? '（微溶，量不多）' : ''}。`,
+          why: `${ionText(cat, CHARGE_C[cat], '⁺')} 和 ${ionText(an, CHARGE_A[an], '⁻')} 結合成難溶的 ${sub(P)}（${cname}）${info.slight ? '。它是「微溶」，濃度夠大時才會析出一些' : ''}。${info.note ?? ''}其他離子留在溶液裡，是旁觀離子。`,
+          exam: '沉澱反應與溶解度規則：哪些陰陽離子會結合成難溶物，可以用來檢驗或分離離子。' },
+      });
+    }
+  }
+}
+/** 規則 id → 規則；圖鑑卡 id。 */
+export const RULE_BY_ID = new Map(RULES.map((r) => [r.id, r]));
+export const dexOf = (rule) => rule.dex ?? rule.id;
+
+/** 只描述「看到什麼」，不說出物質名稱（神秘溶液挑戰用）。 */
+export function observe(rule) {
+  const fx = rule.fx, out = [];
+  if (fx.gas) out.push(fx.fast ? '劇烈冒出氣泡' : fx.slow ? '慢慢冒出小氣泡' : '冒出氣泡');
+  if (fx.precip) out.push(`出現${colorName(fx.precip)}沉澱${fx.slight ? '（量不多）' : ''}`);
+  if (fx.deposit) out.push(`金屬表面出現${colorName(fx.deposit)}的物質`);
+  if (fx.consume && REAGENTS[fx.consume].color) out.push(`原本的${colorName(REAGENTS[fx.consume].color)}變淡`);
+  if (fx.tint) out.push(`溶液變成${colorName(fx.tint)}`);
+  if (fx.dT > 0) out.push('燒杯變熱');
+  if (fx.dT < 0) out.push('燒杯變冷');
+  return out.length ? out.join('，') : '看不出明顯的變化';
+}
+/** 燒杯裡液體的份數（固體、指示劑不算體積）。 */
+export const volumeOf = (counts) => Object.entries(counts).reduce((s, [id, n]) => s + (REAGENTS[id] && !REAGENTS[id].solid && !REAGENTS[id].indicator ? n : 0), 0);
+/**
+ * 依目前燒杯的內容觸發規則（會改動 counts 與 reacted），回傳這次新發生的規則。
+ * 純函式（不碰畫面），畫面、測試、神秘溶液的「可分辨性」檢查都用同一套。
+ */
+export function fireRules(counts, reacted, heat = false) {
+  const has = (id) => (counts[id] ?? 0) > 0, fired = [];
+  let again = true;
+  while (again) {
+    again = false;
+    for (const rule of RULES) {
+      if (reacted.has(rule.id)) continue;
+      if (!rule.needs.every(has) || (rule.heat && !heat) || (rule.unless ?? []).some(has)) continue;
+      if (rule.dry && volumeOf(counts) > 0) continue;
+      reacted.add(rule.id); fired.push(rule);
+      if (rule.fx.provides) { counts[rule.fx.provides] = (counts[rule.fx.provides] ?? 0) + 1; again = true; } // 例如唾液把澱粉分解成醣
+    }
+  }
+  return fired;
+}
+
 /** 檢驗工具：對燒杯最近產生的氣體使用。 */
 export const TESTS = [
   { id: 'test-o2', tool: 'splint', gas: 'O2', name: '帶火星的線香復燃', eq: 'none-test',
@@ -172,31 +310,42 @@ export const MISSIONS = [
   { id: 'm-saliva', name: '唾液的魔法', hint: '讓澱粉先被分解，再用本氏液加熱檢驗。', need: ['amylase', 'benedict'] },
   { id: 'm-fire', name: '燃燒的鎂帶', hint: '空燒杯裡只放鎂帶，再點火。', need: ['mg-burn'] },
   { id: 'm-ammonia', name: '刺鼻的氣體', hint: '銨鹽遇到強鹼要加熱；用濕潤的紅色石蕊試紙檢驗。', need: ['nh3', 'test-nh3'] },
+  { id: 'm-ppt', name: '沉澱收藏家', hint: '收集白、黃、藍、紅褐、棕黑五種顏色的沉澱。哪一種離子遇到氫氧化鈉會變棕黑色？', need: ['agcl', 'pbi2', 'cuoh2', 'feoh3', 'ppt-Ag2O'] },
+  { id: 'm-redox-fe', name: '鐵離子的兩張臉', hint: '黃褐色的 Fe³⁺ 遇到碘化鉀、遇到碳酸鈉，各會怎樣？', need: ['fe-i', 'fe-carb'] },
+  { id: 'm-mystery', name: '神秘溶液偵探', hint: '在「神秘溶液挑戰」裡破解任意兩組。', atLeast: { n: 2, of: ['mys-acidbase', 'mys-anion', 'mys-cation', 'mys-food', 'mys-flame'] } },
   { id: 'm-flame', name: '焰色彩虹', hint: '用「焰色反應」燒燒看含有不同金屬的藥品。', need: Object.keys(FLAMES).map((k) => `flame-${k}`) },
 ];
-export const missionDone = (m, found) => (m.need ?? []).every((id) => found.has(id)) && (!m.anyOf || m.anyOf.some((id) => found.has(id)));
+export const missionDone = (m, found) => (m.need ?? []).every((id) => found.has(id)) && (!m.anyOf || m.anyOf.some((id) => found.has(id)))
+  && (!m.atLeast || m.atLeast.of.filter((id) => found.has(id)).length >= m.atLeast.n);
+/** 任務進度（例如 3 / 5），畫面顯示用。 */
+export function missionProgress(m, found) {
+  const total = (m.need?.length ?? 0) + (m.anyOf ? 1 : 0) + (m.atLeast ? m.atLeast.n : 0);
+  const got = (m.need ?? []).filter((id) => found.has(id)).length + (m.anyOf?.some((id) => found.has(id)) ? 1 : 0) + Math.min(m.atLeast?.n ?? 0, (m.atLeast?.of ?? []).filter((id) => found.has(id)).length);
+  return { got, total };
+}
 
 /** 全部可以收集的圖鑑卡 id（反應、檢驗、焰色、剛好中和）。 */
-export const ALL_CARDS = [...RULES.map((r) => r.id), ...TESTS.map((t) => t.id), ...Object.keys(FLAMES).map((k) => `flame-${k}`), 'exact-neutral'];
+export const ALL_CARDS = [...new Set(RULES.map(dexOf)), ...TESTS.map((t) => t.id), ...Object.keys(FLAMES).map((k) => `flame-${k}`), 'exact-neutral'];
 
 /**
  * 估算燒杯的 pH。約定：每份 10 mL、0.1 M → 強酸、強鹼每份 1 × 10⁻³ mol。
  * 有強酸或強鹼時先算中和後剩下多少；沒有的話，取弱酸性（最小）或弱鹼性（最大）的藥品 pH。
  */
 export function beakerPH(counts, reacted = new Set()) {
-  let acid = 0, base = 0, vol = 0, weak = [];
+  const fxs = [...reacted].map((id) => RULE_BY_ID.get(id)?.fx).filter(Boolean);
+  const consumed = new Set(fxs.map((fx) => fx.consume).filter(Boolean)); // 例如 Cu²⁺ 被置換或沉澱掉了，硫酸銅的弱酸性也跟著沒了
+  let acid = 0, base = 0, vol = 0;
+  const weak = [];
   for (const [id, n] of Object.entries(counts)) {
     const r = REAGENTS[id]; if (!r || n <= 0) continue;
     if (!r.solid && !r.indicator) vol += n * 0.01;
     if (r.kind === 'acid') acid += n * 1e-3;
     else if (r.kind === 'base') base += n * 1e-3;
-    else if (r.pH && !(id === 'CuSO4' && (reacted.has('zn-cu') || reacted.has('fe-cu') || reacted.has('cuoh2')))) weak.push(r.pH);
+    else if (r.pH && !consumed.has(id)) weak.push(r.pH);
   }
   vol = Math.max(vol, 0.01);
-  // 鹽酸被金屬、碳酸鹽、小蘇打消耗：每個反應用掉一份（簡化）
-  for (const id of ['zn-acid', 'mg-acid', 'fe-acid', 'caco3-acid', 'soda-acid']) if (reacted.has(id)) acid = Math.max(0, acid - 1e-3);
-  if (reacted.has('cuoh2')) base = Math.max(0, base - 2e-3);
-  if (reacted.has('feoh3')) base = Math.max(0, base - 3e-3);
+  // 反應用掉的酸、鹼（金屬、碳酸鹽消耗 H⁺；生成氫氧化物沉澱消耗 OH⁻）
+  for (const fx of fxs) { if (fx.useAcid) acid = Math.max(0, acid - fx.useAcid); if (fx.useBase) base = Math.max(0, base - fx.useBase); }
   if (acid > base + 1e-12) return -Math.log10((acid - base) / vol);
   if (base > acid + 1e-12) return 14 + Math.log10((base - acid) / vol);
   if (acid > 0) return 7;
@@ -204,3 +353,15 @@ export function beakerPH(counts, reacted = new Set()) {
   const lo = Math.min(...weak), hi = Math.max(...weak);
   return lo < 7 ? lo : hi;
 }
+
+/**
+ * 神秘溶液挑戰：四瓶沒有標籤的溶液，是 choices 裡的四種（順序隨機）。
+ * 只能用藥品架上的藥品和檢驗工具去分辨。tests/labroom.test.js 會檢查每一組都「分得出來」。
+ */
+export const MYSTERY = [
+  { id: 'mys-acidbase', name: '酸、鹼、鹽', hint: '指示劑、金屬、碳酸氫鹽都可以幫忙。', choices: ['HCl', 'NaOH', 'NaCl', 'NaHCO3'] },
+  { id: 'mys-anion', name: '陰離子偵探', hint: '硝酸銀、氯化鋇、鹽酸：沉澱的顏色和有沒有冒泡。', choices: ['NaCl', 'Na2SO4', 'Na2CO3', 'KI'] },
+  { id: 'mys-cation', name: '金屬離子', hint: '先看顏色，再用氫氧化鈉、焰色、氯化鋇。', choices: ['CuSO4', 'FeCl3', 'ZnSO4', 'CaCl2'] },
+  { id: 'mys-food', name: '食物成分', hint: '碘液、本氏液（要加熱）、雙縮脲試劑。', choices: ['glucose', 'starch', 'egg', 'water'] },
+  { id: 'mys-flame', name: '焰色與沉澱', hint: '每一瓶的金屬離子不同。', choices: ['NaCl', 'CaCl2', 'BaCl2', 'KSCN'] },
+];

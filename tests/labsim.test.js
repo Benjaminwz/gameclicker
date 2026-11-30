@@ -45,6 +45,8 @@ test('實驗台｜葉盤：燈越近越快、有飽和；沒有 CO₂ 幾乎不�
   assert(L.leafRate(10) > L.leafRate(20) && L.leafRate(20) > L.leafRate(40), '燈距越近應越快');
   assert(L.leafRate(10) / L.leafRate(20) < 4, '應該有飽和（不會照 1/d² 一直變快）');
   assert(L.leafRate(10, false) < 0.05, '沒有 CO₂ 應幾乎為 0');
+  assert(L.leafRate(20, 1) > L.leafRate(20, 0.5) && L.leafRate(20, 0.5) > L.leafRate(20, 0.2), '小蘇打越濃越快');
+  near(L.leafRate(20, true), L.leafRate(20, 0.5));
 });
 
 test('實驗台｜地震：Vp 6、Vs 3.5 時，S − P = 10 s → 84 km；反算回 10 s', () => {

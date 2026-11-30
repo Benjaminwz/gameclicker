@@ -7,9 +7,11 @@
 import { STATIONS } from '../content/labroom/stations.js';
 import * as L from '../sim/labsim.js';
 import { Anim } from './widgets/anim.js';
-import { slider, choice, toggle } from './widgets/controls.js';
+import { slider, choice, toggle, reduceMotion } from './widgets/controls.js';
 import { el } from './dom.js';
 import { svgPlot } from '../content/kit.js';
+import { sfx } from './sfx.js';
+import { ICONS } from './labicons.js';
 
 const DEG = Math.PI / 180;
 const f = (x, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : '—');
@@ -37,7 +39,7 @@ export class StationView {
     this.badge = el('span', { class: 'station-badge' });
     const src = def.source?.length ? el('p', { class: 'small muted' }, '參考資料：', ...def.source.flatMap(([t, u], i) => [i ? '、' : '', el('a', { href: u, target: '_blank', rel: 'noopener' }, t)])) : null;
     root.replaceChildren(el('div', { class: 'station' },
-      el('div', { class: 'station-head' }, btn('← 實驗列表', () => api.back(), 'btn small ghost'), el('h2', {}, def.name), this.badge),
+      el('div', { class: 'station-head' }, btn('← 實驗列表', () => api.back(), 'btn small ghost'), el('span', { class: 'station-head-art', html: ICONS[def.id] ?? '' }), el('h2', {}, def.name), this.badge),
       el('p', { class: 'small muted station-level' }, def.level),
       el('div', { class: 'station-grid' },
         el('section', { class: 'card station-left' }, el('h3', {}, '實驗步驟'), this.stepsBox, el('h3', {}, '操作'), this.ctl),
@@ -89,6 +91,7 @@ export class StationView {
       if (input.value.trim() === '' || !Number.isFinite(v)) { out.textContent = '請輸入一個數字。'; out.className = 'small bad'; return; }
       const res = check(v);
       out.textContent = res.msg; out.className = `small ${res.ok || res.partial ? 'good' : 'bad'}`;
+      if (!res.ok && !res.partial) sfx.play('wrong'); else if (res.partial) sfx.play('ding');
       if (res.ok) this.goal(id);
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
@@ -105,6 +108,7 @@ export class StationView {
       if (r !== true) { out.textContent = r; out.className = 'small bad'; return; }
       const ok = i === answer;
       out.innerHTML = `<b class="${ok ? 'good' : 'bad'}">${ok ? '答對了！' : '再想想。'}</b> ${ok ? why : ''}`;
+      if (!ok) sfx.play('wrong');
       if (ok) this.goal(id);
     })));
     const box = el('div', { class: 'station-ask' }, el('p', {}, q), row, out);
@@ -117,10 +121,11 @@ export class StationView {
     g.done = true;
     if (g.li) g.li.classList.add('done');
     if (g.box) g.box.classList.add('done');
-    if ([...this.goals.values()].every((x) => x.done)) this.complete();
+    if ([...this.goals.values()].every((x) => x.done)) this.complete(); else sfx.play('ding');
   }
   complete() {
     const isNew = this.api.discover(this.def.id);
+    sfx.play('win');
     this.syncBadge();
     const c = this.def.card;
     this.cardBox.replaceChildren(el('div', { class: 'lab-card' + (isNew ? ' new' : '') },
@@ -131,22 +136,28 @@ export class StationView {
 }
 
 // ── 物理：頻閃攝影測 g ─────────────────────────────────────────────
-const STROBE_T = 0.05;
+// 地點的重力加速度（m/s²）與空氣：火星大氣密度約地球的 1.6%，終端速度約變為 √(ρ地/ρ火 × g火/g地) ≈ 4.9 倍；月球沒有空氣。
+const PLACES = { earth: { name: '地球', g: 9.8, air: 1 }, moon: { name: '月球', g: 1.62, air: 0 }, mars: { name: '火星', g: 3.71, air: 4.9 } };
+// 終端速度（m/s，地球海平面）：鋼珠在 1 m 內幾乎不受空氣阻力；乒乓球約 9；羽毛約 0.6（示意）
+const BALLS = { steel: { name: '鋼珠', vt: Infinity, r: 6, color: 'rgba(235,240,250,0.95)' }, pp: { name: '乒乓球', vt: 9, r: 8, color: 'rgba(255,214,170,0.95)' }, feather: { name: '羽毛', vt: 0.6, r: 7, color: 'rgba(250,250,250,0.9)' } };
 class Strobe extends Anim {
-  constructor(p) { super(p, { height: 360, label: '頻閃攝影：在暗房裡落下的球' }); this.timeScale = 0.25; this.run = null; this.shots = []; }
-  drop(ball) { this.run = { ball, t: 0, x: 0, v: 0, next: 0, done: false }; this.shots = []; this.flashAt = -1; this.play(); }
+  constructor(p) { super(p, { height: 380, label: '頻閃攝影：在暗房裡落下的物體' }); this.timeScale = 0.25; this.run = null; this.shots = []; }
+  drop({ ball, place, vacuum, T }) {
+    const P = PLACES[place], vt = vacuum || !P.air ? Infinity : BALLS[ball].vt * P.air;
+    this.run = { ball, place, vacuum: vacuum || !P.air, T, g: P.g, vt, t: 0, x: 0, v: 0, next: 0, done: false };
+    this.shots = []; this.flashAt = -1; this.timeScale = vt < 3 ? 1 : 0.25; this.play();
+  }
   update(dt) {
     const r = this.run;
     if (!r || r.done) return;
-    const vt = r.ball === 'pp' ? 9 : Infinity; // 乒乓球的終端速度約 9 m/s；鋼珠在 1 m 內幾乎不受空氣阻力
-    const acc = (v) => 9.8 * (1 - (v * v) / (vt * vt));
+    const acc = (v) => r.g * (1 - (v * v) / (r.vt * r.vt)); // 空氣阻力 ∝ v²
     let rem = dt;
     while (rem > 1e-12 && !r.done) {
-      if (r.next - r.t <= 1e-12) { this.shots.push({ t: r.next, x: r.x }); r.next += STROBE_T; this.flashAt = this.t; continue; }
+      if (r.next - r.t <= 1e-12) { this.shots.push({ t: r.next, x: r.x }); r.next += r.T; this.flashAt = this.t; continue; }
       const h = Math.min(rem, 0.0005, r.next - r.t);
       const vm = r.v + (acc(r.v) * h) / 2;            // 中點法：等加速度時完全準確
       r.x += vm * h; r.v += acc(vm) * h; r.t += h; rem -= h;
-      if (r.x >= 0.95) { r.done = true; this.onDone?.(this.shots.slice(), r.ball); }
+      if (r.x >= 0.95 || r.t > 6) { r.done = true; this.onDone?.(this.shots.slice(), r); }
     }
   }
   render(ctx, W, H) {
@@ -154,70 +165,101 @@ class Strobe extends Anim {
     ctx.fillStyle = '#121418'; ctx.fillRect(0, 0, W, H);
     const top = 22, bot = H - 16, Y = (x) => top + (x / 1.0) * (bot - top), sx = 58, bx = sx + 70;
     ctx.fillStyle = '#e8d9a8'; ctx.fillRect(sx - 14, top - 6, 16, bot - top + 12);
-    ctx.strokeStyle = '#222'; ctx.fillStyle = '#222';
+    ctx.strokeStyle = '#222';
     for (let cm = 0; cm <= 100; cm++) {
       const y = Y(cm / 100), long = cm % 10 === 0, mid = cm % 5 === 0;
       ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sx + 2, y); ctx.lineTo(sx + 2 - (long ? 12 : mid ? 8 : 4), y); ctx.stroke();
     }
     for (let cm = 0; cm <= 100; cm += 10) this.text(String(cm), sx - 18, Y(cm / 100) + 4, { size: 11, color: '#e8e8e8', align: 'right' });
     this.text('cm', sx - 18, top - 8, { size: 11, color: '#bbb', align: 'right' });
-    const pp = this.run?.ball === 'pp', rad = pp ? 8 : 6;
+    const r = this.run, B = BALLS[r?.ball ?? 'steel'];
+    const draw = (x, y, alpha = 1) => {
+      ctx.globalAlpha = alpha;
+      if (r?.ball === 'feather') { ctx.strokeStyle = B.color; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 9, y + 3); ctx.quadraticCurveTo(x, y - 6, x + 9, y + 1); ctx.stroke(); for (let k = -6; k <= 6; k += 3) { ctx.beginPath(); ctx.moveTo(x + k, y - 1); ctx.lineTo(x + k + 2, y + 4); ctx.stroke(); } }
+      else { ctx.fillStyle = B.color; ctx.beginPath(); ctx.arc(x, y, B.r, 0, 7); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    };
     for (const [i, s] of this.shots.entries()) {
-      ctx.fillStyle = pp ? 'rgba(255,214,170,0.95)' : 'rgba(235,240,250,0.95)';
-      ctx.beginPath(); ctx.arc(bx, Y(s.x), rad, 0, 7); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(sx + 4, Y(s.x)); ctx.lineTo(bx - rad - 2, Y(s.x)); ctx.stroke(); ctx.setLineDash([]);
+      draw(bx, Y(s.x));
+      ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(sx + 4, Y(s.x)); ctx.lineTo(bx - B.r - 2, Y(s.x)); ctx.stroke(); ctx.setLineDash([]);
       const gap = i ? Y(s.x) - Y(this.shots[i - 1].x) : 99;
-      if (this.run?.done && gap > 11) this.text(`第 ${i} 張`, bx + 16, Y(s.x) + 4, { size: 11, color: '#bbb' });
+      if (r?.done && gap > 11) this.text(`第 ${i} 張`, bx + 16, Y(s.x) + 4, { size: 11, color: '#bbb' });
     }
-    const r = this.run;
-    if (r && !r.done) { ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.arc(bx, Y(r.x), rad, 0, 7); ctx.fill(); }
-    if (this.flashAt >= 0 && this.t - this.flashAt < 0.006) { ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(0, 0, W, H); }
-    this.text(`頻閃間隔 T = ${STROBE_T} s　${r ? (pp ? '乒乓球' : '鋼珠') : '按「放手＋拍照」'}`, W - 10, 18, { size: 12, color: '#ddd', align: 'right' });
-    if (r && !r.done) this.text('慢動作 ×¼', W - 10, 36, { size: 12, color: '#f0b429', align: 'right' });
+    if (r && !r.done) draw(bx, Y(r.x), 0.22);
+    if (this.flashAt >= 0 && this.t - this.flashAt < 0.006 * (this.timeScale / 0.25)) { ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(0, 0, W, H); }
+    if (r) this.text(`${PLACES[r.place].name}・${r.vacuum ? '真空' : '有空氣'}・${B.name}　T = ${r.T} s`, W - 10, 18, { size: 12, color: '#ddd', align: 'right' });
+    else this.text('選好條件，按「放手＋拍照」', W - 10, 18, { size: 12, color: '#ddd', align: 'right' });
+    if (r && !r.done) this.text(this.timeScale < 1 ? '慢動作 ×¼' : '正常速度', W - 10, 36, { size: 12, color: '#f0b429', align: 'right' });
   }
 }
 
 function buildG(v) {
   const a = v.anim(new Strobe(v.stage));
-  let ball = 'steel', last = null;
+  const cfg = { ball: 'steel', place: 'earth', vacuum: false, T: 0.05 };
+  let last = null;
   const tested = new Set(), noise = L.rng(Date.now() % 100000);
   const t = v.table([{ h: '第幾張', k: 'k' }, { h: '時間 t（s）', f: (r) => f(r.t, 2) }, { h: '位置 x（cm）', f: (r) => f(r.x, 1) }, { h: '位移 Δx（cm）', f: (r) => (r.dx == null ? '' : f(r.dx, 1)) }, { h: '位移差（cm）', f: (r) => (r.ddx == null ? '' : f(r.ddx, 1)) }]);
-  const fitOf = (rows) => {
-    const pts = rows.filter((r) => r.dx != null).map((r) => ({ x: r.t - STROBE_T / 2, y: r.dx / 100 / STROBE_T }));
+  const fitOf = (rows, T) => {
+    const pts = rows.filter((r) => r.dx != null).map((r) => ({ x: r.t - T / 2, y: r.dx / 100 / T }));
     const ddx = rows.filter((r) => r.ddx != null).map((r) => r.ddx);
-    return { pts, ...L.linearFit(pts), g2: ddx.reduce((s, x) => s + x, 0) / ddx.length / 100 / STROBE_T ** 2 };
+    return { pts, ...L.linearFit(pts), g2: ddx.reduce((s, x) => s + x, 0) / ddx.length / 100 / T ** 2 };
   };
-  a.onDone = (shots, b) => {
+  a.onDone = (shots, run) => {
     // 讀數：從照片上讀到 0.1 cm（加上約 0.5 mm 的判讀誤差）
     const rows = shots.map((s, k) => ({ k, t: s.t, x: Math.round((s.x * 100 + 0.05 * L.gauss(noise)) * 10) / 10 }));
     rows.forEach((r, i) => { if (i) r.dx = Math.round((r.x - rows[i - 1].x) * 10) / 10; if (i > 1) r.ddx = Math.round((r.dx - rows[i - 1].dx) * 10) / 10; });
-    t.set(rows); last = { ball: b, ...fitOf(rows) }; tested.add(b);
+    t.set(rows); last = { ...run, ...fitOf(rows, run.T) };
+    tested.add(`${run.ball}-${run.place}-${run.vacuum ? 'v' : 'a'}`);
     v.step(0); v.step(1);
-    v.plot(svgPlot({ w: 420, h: 220, xmin: 0, xmax: 0.45, ymin: 0, ymax: 4.5, xticks: [0, 0.1, 0.2, 0.3, 0.4], yticks: [0, 1, 2, 3, 4], xlabel: 't（s）', ylabel: 'v（m/s）', title: `v–t 圖（${b === 'pp' ? '乒乓球' : '鋼珠'}）：v = Δx ÷ T，畫在每段的中間時刻`, fmtX: (x) => x.toFixed(1),
+    const tmax = Math.max(0.45, rows.at(-1).t + 0.05), vmax = Math.max(1, ...last.pts.map((p) => p.y)) * 1.15;
+    v.plot(svgPlot({ w: 420, h: 220, xmin: 0, xmax: tmax, ymin: 0, ymax: vmax, xticks: Array.from({ length: Math.floor(tmax / 0.1) + 1 }, (_, i) => +(i * 0.1).toFixed(1)).filter((x, i, arr) => arr.length < 9 || i % 2 === 0), yticks: Array.from({ length: Math.floor(vmax) + 1 }, (_, i) => i), xlabel: 't（s）', ylabel: 'v（m/s）', title: `v–t 圖（${PLACES[run.place].name}、${BALLS[run.ball].name}）：v = Δx ÷ T`, fmtX: (x) => x.toFixed(1),
       series: [{ pts: last.pts, color: 'var(--wave)' }, { fn: (x) => last.a * x + last.b, color: 'var(--wave-2)', dash: true }] }));
-    v.msg(`拍好了！照片上有 ${rows.length} 個影子。看看「位移差」那一欄：幾乎都一樣。`, 'good');
-    if (tested.size === 2) v.step(3);
+    const moonFeather = run.place === 'moon' && run.ball === 'feather';
+    v.msg(moonFeather ? '羽毛在月球上和鋼珠掉得一樣快！1971 年阿波羅 15 號的太空人在月球上同時放下鐵鎚和羽毛，兩個同時落地。'
+      : run.ball === 'feather' && !run.vacuum ? '羽毛很快就達到終端速度，之後幾乎等速下降：影子的間隔都一樣，位移差趨近 0。'
+        : `拍好了！照片上有 ${rows.length} 個影子。看看「位移差」那一欄：${run.vacuum || run.ball === 'steel' ? '幾乎都一樣' : '越來越小（空氣阻力）'}。`, 'good');
+    sfx.play('click');
+    if ([...tested].length >= 2) v.step(3);
   };
-  choice(v.ctl, { label: '球', options: [{ text: '鋼珠', value: 'steel' }, { text: '乒乓球', value: 'pp' }], value: 'steel', onChange: (x) => { ball = x; } });
-  v.ctl.append(el('div', { class: 'ctl-row' }, btn('放手＋拍照', () => { a.drop(ball); v.msg('暗房裡，頻閃燈每 0.05 秒閃一次……'); }, 'btn primary')));
-  v.read('等加速度運動：相鄰兩段相等時間的位移差 Δx₂ − Δx₁ = gT²');
-  v.ask({ id: 'g', q: '用鋼珠的數據算出重力加速度 g ＝ ？（位移差 ÷ T²，或 v–t 圖的斜率）', unit: 'm/s²',
-    ready: () => (last?.ball === 'steel' ? true : '先用鋼珠拍一次照片。'),
+  choice(v.ctl, { label: '地點', options: Object.entries(PLACES).map(([k, p]) => ({ text: p.name, value: k })), value: 'earth', onChange: (x) => { cfg.place = x; } });
+  choice(v.ctl, { label: '物體', options: Object.entries(BALLS).map(([k, b]) => ({ text: b.name, value: k })), value: 'steel', onChange: (x) => { cfg.ball = x; } });
+  choice(v.ctl, { label: '空氣', options: [{ text: '有空氣', value: false }, { text: '抽成真空', value: true }], value: false, onChange: (x) => { cfg.vacuum = x; } });
+  choice(v.ctl, { label: '閃光間隔', options: [0.02, 0.05, 0.1].map((x) => ({ text: `${x} s`, value: x })), value: 0.05, onChange: (x) => { cfg.T = x; } });
+  v.ctl.append(el('div', { class: 'ctl-row' }, btn('放手＋拍照', () => { a.drop(cfg); v.msg(`暗房裡，頻閃燈每 ${cfg.T} 秒閃一次……`); }, 'btn primary')));
+  v.read('等加速度運動：相鄰兩段相等時間的位移差 Δx₂ − Δx₁ = gT²。月球上沒有空氣；火星的空氣很稀薄。');
+  const freeFall = () => last && (last.vacuum || last.ball === 'steel');
+  v.ask({ id: 'g', q: '用鋼珠（或真空中任何物體）的數據，算出那裡的重力加速度 g ＝ ？（位移差 ÷ T²，或 v–t 圖的斜率）', unit: 'm/s²',
+    ready: () => (freeFall() ? true : '先用鋼珠、或在真空中拍一次（空氣阻力會讓結果偏小）。'),
     check: (g) => {
       const ok = within(g, last.a, 0.05) || within(g, last.g2, 0.05);
       if (ok) v.step(2);
-      return ok ? { ok, msg: `對！你的數據：v–t 斜率 ${f(last.a, 2)}、位移差平均 ${f(last.g2, 2)} m/s²，都很接近 9.8。` }
-        : { ok, msg: within(g, last.a / 100, 0.08) || within(g, last.g2 / 100, 0.08) ? '單位：位移是 cm，要先換成 m。' : within(g, last.g2 * 2, 0.08) ? '不用再乘 2：Δx₂ − Δx₁ = gT²。' : '再算一次：位移差（換成 m）除以 T² = 0.0025 s²。' };
+      return ok ? { ok, msg: `對！你的數據：v–t 斜率 ${f(last.a, 2)}、位移差平均 ${f(last.g2, 2)} m/s²；${PLACES[last.place].name}的 g 是 ${PLACES[last.place].g} m/s²。` }
+        : { ok, msg: within(g, last.a / 100, 0.08) || within(g, last.g2 / 100, 0.08) ? '單位：位移是 cm，要先換成 m。' : within(g, last.g2 * 2, 0.08) ? '不用再乘 2：Δx₂ − Δx₁ = gT²。' : `再算一次：位移差（換成 m）除以 T² = ${f(last.T ** 2, 4)} s²。` };
     } });
-  v.pick({ id: 'pp', q: '換成乒乓球，測到的加速度比鋼珠小。最主要的原因是？', ready: () => (tested.has('pp') ? true : '先用乒乓球也拍一次。'),
+  v.pick({ id: 'pp', q: '在地球上（有空氣）換成乒乓球，測到的加速度比鋼珠小。最主要的原因是？', ready: () => (tested.has('pp-earth-a') ? true : '先在地球、有空氣的條件下用乒乓球拍一次。'),
     options: ['乒乓球質量小，重力加速度本來就比較小', '空氣阻力相對於乒乓球的重力比較大', '頻閃燈的時間間隔變了', '乒乓球受到的浮力等於重力'], answer: 1,
-    why: '自由落體的加速度和質量無關；乒乓球很輕、截面積大，空氣阻力占重力的比例大，速度越快影響越明顯。' });
+    why: '自由落體的加速度和質量無關（抽成真空試試看：羽毛也一樣快）；乒乓球很輕、截面積大，空氣阻力占重力的比例大，速度越快影響越明顯。' });
 }
 
 // ── 物理：雷射測折射率 ──────────────────────────────────────────────
-const BLOCKS = { A: { n: 1.49, name: '壓克力' }, B: { n: 1.33, name: '水（裝在薄的半圓形塑膠盒裡）' }, C: { n: 1.52, name: '玻璃' } };
+const BLOCKS = { A: { n: 1.49, name: '壓克力' }, B: { n: 1.33, name: '水（裝在薄的半圓形塑膠盒裡）' }, C: { n: 1.52, name: '玻璃' }, X: { n: 2.42, name: '自訂' } };
 class Refract extends Anim {
-  constructor(p) { super(p, { height: 340, label: '雷射通過半圓形透明塊', still: true }); Object.assign(this, { n: 1.49, mode: 'flat', ang: 30 }); }
+  constructor(p) {
+    super(p, { height: 340, label: '雷射通過半圓形透明塊（可以直接拖動雷射）', still: true });
+    Object.assign(this, { n: 1.49, mode: 'flat', ang: 30 });
+    // 拖曳：手指（滑鼠）在哪個方向，雷射就從那個方向射向圓心
+    let drag = false;
+    const aim = (e) => {
+      const r = this.canvas.getBoundingClientRect(), x = e.clientX - r.left - this.W / 2, y = e.clientY - r.top - (this.H / 2 - 4);
+      const deg = Math.round(clamp((Math.atan2(Math.abs(x), Math.abs(y)) * 180) / Math.PI, 0, 85));
+      if (deg !== this.ang) { this.ang = deg; this.onAim?.(deg); }
+    };
+    this.canvas.style.touchAction = 'none'; this.canvas.style.cursor = 'grab';
+    this.canvas.addEventListener('pointerdown', (e) => { drag = true; this.canvas.setPointerCapture(e.pointerId); aim(e); });
+    this.canvas.addEventListener('pointermove', (e) => { if (drag) aim(e); });
+    this.canvas.addEventListener('pointerup', () => { drag = false; });
+    this.canvas.addEventListener('pointercancel', () => { drag = false; });
+  }
   angles() {
     if (this.mode === 'flat') return { th1: this.ang, th2: L.refractDeg(this.ang, 1, this.n) };
     const th1 = L.refractDeg(this.ang, this.n, 1);
@@ -263,6 +305,7 @@ class Refract extends Anim {
     if (this.mode === 'flat') { arc(false, P(-th1, R, false), c.wave, 'θ₁'); arc(true, P(th2, R, true), c2, 'θ₂'); }
     else { arc(true, P(-th2, R, true), c2, 'θ₂'); if (!tir) arc(false, P(th1, R, false), c.wave, 'θ₁'); }
     if (tir) this.text('全反射！（延伸）', cx, cy - R * 0.6, { size: 14, weight: 700, align: 'center', color: c.bad, bg: true });
+    this.text('拖動畫面可以轉雷射', W - 8, H - 8, { size: 11, align: 'right', color: c.muted });
   }
 }
 
@@ -285,9 +328,13 @@ function buildSnell(v) {
     if (rows.length >= 2) { const k = slope(); series.push({ fn: (x) => (k * x <= 1 ? k * x : NaN), color: 'var(--wave-2)', dash: true }); }
     v.plot(svgPlot({ w: 420, h: 220, xmin: 0, xmax: 1, ymin: 0, ymax: 1, xticks: [0, 0.2, 0.4, 0.6, 0.8, 1], yticks: [0, 0.2, 0.4, 0.6, 0.8, 1], xlabel: 'sin θ₂', ylabel: 'sin θ₁', title: `透明塊 ${block}：sin θ₁ 對 sin θ₂`, fmtX: (x) => x.toFixed(1), fmtY: (x) => x.toFixed(1), series }));
   };
-  choice(v.ctl, { label: '透明塊', options: Object.keys(BLOCKS).map((k) => ({ text: `未知 ${k}`, value: k })), value: 'A', onChange: (k) => { block = k; a.n = BLOCKS[k].n; sync(); redraw(); } });
+  let customN = 2.42;
+  choice(v.ctl, { label: '透明塊', options: Object.keys(BLOCKS).map((k) => ({ text: k === 'X' ? '自訂 n' : `未知 ${k}`, value: k })), value: 'A', onChange: (k) => { block = k; a.n = k === 'X' ? customN : BLOCKS[k].n; nS.row.hidden = k !== 'X'; sync(); redraw(); } });
+  const nS = slider(v.ctl, { label: '自訂 n', min: 1, max: 2.5, value: customN, step: 0.01, format: (x) => `${x.toFixed(2)}${Math.abs(x - 2.42) < 0.005 ? '（鑽石）' : Math.abs(x - 1) < 0.005 ? '（空氣）' : ''}`, onInput: (x) => { customN = x; a.n = x; t.set(t.rows.filter((r) => r.b !== 'X')); sync(); redraw(); } });
+  nS.row.hidden = true;
   choice(v.ctl, { label: '射入方式', options: [{ text: '從平面射入', value: 'flat' }, { text: '從弧面射入（延伸）', value: 'arc' }], value: 'flat', onChange: (m) => { a.mode = m; sync(); } });
-  slider(v.ctl, { label: '入射角', min: 0, max: 85, value: 30, step: 1, format: (x) => `${x}°`, onInput: (x) => { a.ang = x; sync(); } });
+  const angS = slider(v.ctl, { label: '入射角', min: 0, max: 85, value: 30, step: 1, format: (x) => `${x}°`, onInput: (x) => { a.ang = x; sync(); } });
+  a.onAim = (deg) => { angS.set(deg); sync(); };
   v.ctl.append(el('div', { class: 'ctl-row' }, btn('記錄', () => {
     const { th1, th2, tir } = a.angles();
     if (tir) { v.msg('全反射時沒有折射光，量不到 θ₁。把角度轉小一點。', 'bad'); return; }
@@ -301,7 +348,7 @@ function buildSnell(v) {
     check: (n) => {
       const k = slope(), ok = within(n, k, 0.03);
       if (ok) { solved.add(block); v.step(3); }
-      return ok ? { ok, msg: `對！斜率 ${f(k, 2)}。透明塊 ${block} 是${BLOCKS[block].name}（n ≈ ${BLOCKS[block].n}）。` } : { ok, msg: within(1 / n, k, 0.03) ? '倒過來了：n = sin θ₁ ÷ sin θ₂（空氣那邊的角比較大）。' : '看圖：通過原點那條線的斜率 = sin θ₁ ÷ sin θ₂。' };
+      return ok ? { ok, msg: block === 'X' ? `對！斜率 ${f(k, 2)}，就是你設定的 n = ${customN.toFixed(2)}。` : `對！斜率 ${f(k, 2)}。透明塊 ${block} 是${BLOCKS[block].name}（n ≈ ${BLOCKS[block].n}）。` } : { ok, msg: within(1 / n, k, 0.03) ? '倒過來了：n = sin θ₁ ÷ sin θ₂（空氣那邊的角比較大）。' : '看圖：通過原點那條線的斜率 = sin θ₁ ÷ sin θ₂。' };
     } });
   v.pick({ id: 'freq', q: '光從空氣進入透明塊時，下列哪一個量「不變」？', options: ['速率', '波長', '頻率', '斜射時的前進方向'], answer: 2,
     why: '頻率由光源決定，進入介質不變；速率變成 c/n，波長也變成 1/n。波動說用「變慢」解釋折射，而這正是傅科量到的結果。' });
@@ -312,8 +359,16 @@ const SPEEDS = { 慢: 1.5, 快: 3.5 };
 const GALV = 0.015; // 檢流計每格對應的電動勢（相對單位），讓 200 匝快推時接近滿格
 class Induct extends Anim {
   constructor(p) {
-    super(p, { height: 290, label: '磁鐵、線圈與檢流計' });
+    super(p, { height: 290, label: '磁鐵、線圈與檢流計（可以直接拖動磁鐵）' });
     Object.assign(this, { z: -6, zt: -6, v: 0, N: 100, pole: 1, needle: 0, auto: null, peak: 0, dirs: new Set(), speed: null, manual: false });
+    // 直接用手（滑鼠）拖磁鐵：拖得越快，指針偏得越大
+    let drag = false;
+    const move = (e) => { const r = this.canvas.getBoundingClientRect(), L0 = this.lay; if (!L0) return; this.auto = null; this.zt = clamp((e.clientX - r.left - L0.cx) / L0.sc, -6, 0); this.manual = true; this.onMove?.(this.zt); this.play(); };
+    this.canvas.style.touchAction = 'none'; this.canvas.style.cursor = 'grab';
+    this.canvas.addEventListener('pointerdown', (e) => { drag = true; this.canvas.setPointerCapture(e.pointerId); this.canvas.style.cursor = 'grabbing'; move(e); });
+    this.canvas.addEventListener('pointermove', (e) => { if (drag) move(e); });
+    const end = () => { drag = false; this.canvas.style.cursor = 'grab'; };
+    this.canvas.addEventListener('pointerup', end); this.canvas.addEventListener('pointercancel', end);
   }
   update(dt) {
     if (dt <= 0) return;
@@ -331,6 +386,8 @@ class Induct extends Anim {
   }
   render(ctx, W, H) {
     const c = this.c, cx = W / 2 + 60, cy = H - 80, sc = Math.min(38, (cx - 60) / 6.6), coilR = 34;
+    this.lay = { cx, sc };
+    this.text('左右拖動磁鐵', 10, H - 10, { size: 11, color: c.muted });
     // 線圈
     const turns = this.N === 200 ? 16 : 9, len = 2 * sc;
     ctx.strokeStyle = '#c47a2c'; ctx.lineWidth = 2;
@@ -367,7 +424,7 @@ function buildInduct(v) {
   const a = v.anim(new Induct(v.stage));
   const t = v.table([{ h: '#', f: (r) => String(t.rows.indexOf(r) + 1) }, { h: '動作', k: 'act' }, { h: '速度', k: 'spd' }, { h: '匝數', k: 'N' }, { h: '朝線圈的極', k: 'pole' }, { h: '最大偏轉（格）', f: (r) => (Math.abs(r.peak) > 10.4 ? '超出刻度' : f(r.peak, 1)) }]);
   const pos = slider(v.ctl, { label: '磁鐵位置', min: -6, max: 0, value: -6, step: 0.01, format: (x) => (x > -0.6 ? '在線圈裡' : `${f(-x, 1)} 格外`), onInput: (x) => { a.auto = null; a.zt = x; a.manual = true; a.play(); } });
-  a.onMove = (z) => pos.set(z);
+  a.onMove = (z) => pos.set(Math.round(z * 100) / 100);
   const auto = (dir, s) => {
     const to = dir > 0 ? 0 : -6;
     if (Math.abs(a.z - to) < 0.05) { v.msg(dir > 0 ? '磁鐵已經在線圈裡了，先把它拉出來。' : '磁鐵已經在外面了，先推進去。', 'bad'); return; }
@@ -412,33 +469,70 @@ function buildInduct(v) {
 const DOF = { 4: 2.5, 10: 1, 40: 0.3 };            // 景深（調焦刻度）：倍率越高越淺，越難對焦
 const BRIGHT = { 4: 1, 10: 0.85, 40: 0.6 };        // 倍率越高，進到眼睛的光越少
 class Scope extends Anim {
-  constructor(p, cfg) { super(p, { height: 400, label: '顯微鏡的視野（像是倒立的）', still: true }); Object.assign(this, cfg); }
+  constructor(p, cfg) {
+    super(p, { height: 400, label: '顯微鏡的視野（像是倒立的）' });
+    Object.assign(this, cfg);
+    this.pause(); // 平常不用一直重畫；看水蘊草的細胞質流動時才播放
+  }
   /** 目標細胞的中心在畫面上離視野中心多遠（以視野半徑為 1）。 */
   targetOffset() { const fov = L.fieldDiameterMM(this.obj), tc = this.target; return Math.hypot(tc.cx + this.ox, tc.cy + this.oy) / (fov / 2); }
   blur() { return Math.abs(this.z - this.z0) / DOF[this.obj]; }
   render(ctx, W, H) {
     ctx.fillStyle = '#050505'; ctx.fillRect(0, 0, W, H);
     const R = Math.min(W / 2 - 10, H / 2 - 22), cx = W / 2, cy = H / 2 - 6, fov = L.fieldDiameterMM(this.obj), sc = R / (fov / 2);
-    const b = this.blur();
+    const b = this.blur(), t = this.t;
     // 倒像：玻片上的點 q 實際在 q + o（o 是玻片被推動的量），像在 C − (q + o)·倍率
     const S = (qx, qy) => [cx - (qx + this.ox) * sc, cy - (qy + this.oy) * sc];
+    const lim = fov / 2 + 0.2, vis = (qx, qy) => Math.abs(qx + this.ox) < lim && Math.abs(qy + this.oy) < lim;
     ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.clip();
-    ctx.fillStyle = '#f2ead2'; ctx.fillRect(cx - R, cy - R, 2 * R, 2 * R);
+    ctx.fillStyle = { onion: '#f2ead2', cheek: '#f3f5fa', elodea: '#eef4e6' }[this.spec]; ctx.fillRect(cx - R, cy - R, 2 * R, 2 * R);
     ctx.globalAlpha = clamp(1 / (1 + b * 0.9), 0.06, 1);
-    ctx.lineWidth = Math.min(9, 1 + b * 1.6) * (this.obj === 40 ? 1.6 : 1);
-    const lim = fov / 2 + 0.4;
-    for (const cell of this.cells) {
-      if (Math.abs(cell.cx + this.ox) > lim || Math.abs(cell.cy + this.oy) > lim) continue;
-      const [x, y] = S(cell.x + cell.w, cell.y + cell.h);
-      if (cell === this.target) { ctx.fillStyle = 'rgba(190,110,60,0.35)'; ctx.fillRect(x, y, cell.w * sc, cell.h * sc); }
-      ctx.strokeStyle = '#a3773d'; ctx.strokeRect(x, y, cell.w * sc, cell.h * sc);
-      const [nx, ny] = S(cell.x + cell.nx * cell.w, cell.y + cell.ny * cell.h), nr = (cell === this.target ? 0.014 : 0.011) * sc;
-      ctx.fillStyle = cell === this.target ? 'rgba(105,45,20,0.95)' : 'rgba(150,95,45,0.75)';
-      ctx.beginPath(); ctx.ellipse(nx, ny, Math.max(0.8, nr * 1.3), Math.max(0.8, nr), 0, 0, 7); ctx.fill();
+    const lw = Math.min(9, 1 + b * 1.6) * (this.obj === 40 ? 1.6 : 1);
+    ctx.lineWidth = lw;
+    if (this.spec === 'onion') {
+      for (const cell of this.cells) {
+        if (!vis(cell.cx, cell.cy)) continue;
+        const [x, y] = S(cell.x + cell.w, cell.y + cell.h);
+        if (cell === this.target) { ctx.fillStyle = 'rgba(190,110,60,0.35)'; ctx.fillRect(x, y, cell.w * sc, cell.h * sc); }
+        ctx.strokeStyle = '#a3773d'; ctx.strokeRect(x, y, cell.w * sc, cell.h * sc);
+        const [nx, ny] = S(cell.x + cell.nx * cell.w, cell.y + cell.ny * cell.h), nr = (cell === this.target ? 0.014 : 0.011) * sc;
+        ctx.fillStyle = cell === this.target ? 'rgba(105,45,20,0.95)' : 'rgba(150,95,45,0.75)';
+        ctx.beginPath(); ctx.ellipse(nx, ny, Math.max(0.8, nr * 1.3), Math.max(0.8, nr), 0, 0, 7); ctx.fill();
+      }
+      // 一個氣泡：黑色的粗邊、中間比較亮
+      const [bx, by] = S(this.bubble.x, this.bubble.y), br = this.bubble.r * sc;
+      if (br < 3 * R) { ctx.strokeStyle = '#1d1d1d'; ctx.lineWidth = Math.max(2, br * 0.18) + b; ctx.beginPath(); ctx.arc(bx, by, br, 0, 7); ctx.stroke(); }
+    } else if (this.spec === 'cheek') {
+      // 口腔皮膜細胞（亞甲藍染色）：扁平、形狀不規則，沒有細胞壁；細胞核深藍
+      for (const cell of this.cheek) {
+        if (!vis(cell.cx, cell.cy)) continue;
+        ctx.beginPath();
+        cell.rs.forEach((r, k) => { const a = (k / cell.rs.length) * 6.283 + cell.rot, [x, y] = S(cell.cx + Math.cos(a) * r, cell.cy + Math.sin(a) * r); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+        ctx.closePath(); ctx.fillStyle = 'rgba(120,160,225,0.22)'; ctx.fill(); ctx.strokeStyle = 'rgba(70,105,190,0.65)'; ctx.stroke();
+        const [nx, ny] = S(cell.cx + cell.nx, cell.cy + cell.ny);
+        ctx.fillStyle = 'rgba(35,55,150,0.85)'; ctx.beginPath(); ctx.arc(nx, ny, Math.max(0.8, 0.0045 * sc), 0, 7); ctx.fill();
+      }
+    } else {
+      // 水蘊草葉片：長方形細胞、綠色的葉綠體；40× 時看得到葉綠體沿著細胞邊緣流動（細胞質流動）
+      const fine = this.obj === 40, mid = this.obj === 10;
+      for (const cell of this.elodea) {
+        if (!vis(cell.cx, cell.cy)) continue;
+        const [x, y] = S(cell.x + cell.w, cell.y + cell.h);
+        ctx.fillStyle = 'rgba(150,200,110,0.28)'; ctx.fillRect(x, y, cell.w * sc, cell.h * sc);
+        ctx.strokeStyle = '#6d9a45'; ctx.strokeRect(x, y, cell.w * sc, cell.h * sc);
+        if (!fine && !mid) continue;
+        ctx.fillStyle = '#2f8a2f';
+        const per = 2 * (cell.w + cell.h), n = fine ? 16 : 6;
+        for (let k = 0; k < n; k++) {
+          let s = ((k / n + cell.ph + (fine ? t * 0.05 * cell.dir : 0)) % 1 + 1) % 1 * per, px, py; // 沿著周長走
+          const inset = cell.h * 0.18;
+          if (s < cell.w) { px = cell.x + s; py = cell.y + inset; } else if ((s -= cell.w) < cell.h) { px = cell.x + cell.w - inset; py = cell.y + s; } else if ((s -= cell.h) < cell.w) { px = cell.x + cell.w - s; py = cell.y + cell.h - inset; } else { s -= cell.w; px = cell.x + inset; py = cell.y + cell.h - s; }
+          px = clamp(px, cell.x + inset, cell.x + cell.w - inset); py = clamp(py, cell.y + inset, cell.y + cell.h - inset);
+          const [qx, qy] = S(px, py);
+          if (fine) { ctx.fillStyle = '#3d9b34'; ctx.beginPath(); ctx.ellipse(qx, qy, 0.0034 * sc, 0.0024 * sc, k, 0, 7); ctx.fill(); } else ctx.fillRect(qx - 1, qy - 1, 2, 2);
+        }
+      }
     }
-    // 一個氣泡：黑色的粗邊、中間比較亮
-    const [bx, by] = S(this.bubble.x, this.bubble.y), br = this.bubble.r * sc;
-    if (br < 3 * R) { ctx.strokeStyle = '#1d1d1d'; ctx.lineWidth = Math.max(2, br * 0.18) + b; ctx.beginPath(); ctx.arc(bx, by, br, 0, 7); ctx.stroke(); }
     ctx.globalAlpha = 1;
     ctx.fillStyle = `rgba(0,0,0,${clamp(1 - this.light * BRIGHT[this.obj], 0, 0.93)})`; ctx.fillRect(cx - R, cy - R, 2 * R, 2 * R);
     if (this.cracked) {
@@ -467,32 +561,48 @@ function buildScope(v) {
   }
   const target = cells.reduce((best, c) => (Math.hypot(c.cx - 0.3, c.cy + 0.2) < Math.hypot(best.cx - 0.3, best.cy + 0.2) ? c : best));
   // 一開始，目標出現在 4× 視野的左上方：像的位置 = −(q + o)·倍率，要讓 q + o 為正
-  const a = v.anim(new Scope(v.stage, { cells, target, bubble: { x: -0.9, y: 0.55, r: 0.16 }, obj: 4, z: 20, z0: Math.round(rand(46, 62)) + rand(0.2, 0.8), light: 0.8, ox: 0.75 - target.cx, oy: 0.62 - target.cy }));
+  // 口腔皮膜細胞：直徑約 60 µm、散開或成群；水蘊草：細胞約 80 × 25 µm，葉片寬約 1.2 mm
+  const cheek = [];
+  for (let k = 0; k < 420; k++) { const g = k % 7 === 0 ? 0 : 1, cx = rand(-2.2, 2.2), cy = rand(-1.8, 1.8); cheek.push({ cx: g ? cx : cx * 0.3, cy: g ? cy : cy * 0.3, rot: rand(0, 6), rs: Array.from({ length: 9 }, () => 0.03 * rand(0.8, 1.15)), nx: rand(-0.006, 0.006), ny: rand(-0.006, 0.006) }); }
+  const elodea = [];
+  for (let y = -0.6; y < 0.6; y += 0.025) { let x = -1.5 - Math.random() * 0.08; while (x < 1.5) { const w = 0.08 * rand(0.8, 1.2); elodea.push({ x, y, w, h: 0.025, cx: x + w / 2, cy: y + 0.0125, ph: Math.random(), dir: Math.random() < 0.5 ? 1 : -1 }); x += w; } }
+  const a = v.anim(new Scope(v.stage, { spec: 'onion', cells, cheek, elodea, target, bubble: { x: -0.9, y: 0.55, r: 0.16 }, obj: 4, z: 20, z0: Math.round(rand(46, 62)) + rand(0.2, 0.8), light: 0.8, ox: 0.75 - target.cx, oy: 0.62 - target.cy }));
+  const saved = { onion: null, cheek: [0, 0], elodea: [0, 0] };
+  const animate = () => { if (a.spec === 'elodea' && a.obj === 40 && !reduceMotion()) a.play(); else a.pause(); };
   const st = { coarse: 20, fine: 0, sawBubble: false, wrongWay: 0 };
   const sync = () => {
     a.z = st.coarse + st.fine / 5; a.refresh();
     const off = a.targetOffset(), b = a.blur(), fov = L.fieldDiameterMM(a.obj);
     v.read(`總放大倍率 = 目鏡 10× × 物鏡 ${a.obj}× = <b>${10 * a.obj} 倍</b>　視野直徑約 <b>${f(fov, 2)} mm</b>　${b <= 1 ? '✓ 清楚' : '（還沒對準焦距）'}`);
     if (b <= 1 && a.obj === 4) v.step(0);
-    if (off < 0.15 && b <= 1 && a.obj === 40) { v.goal('center'); v.step(2); }
-    if (off < 0.2) v.step(1);
-    if (!st.sawBubble && a.obj >= 10 && b <= 1.5 && Math.hypot(a.bubble.x + a.ox, a.bubble.y + a.oy) < fov / 2) { st.sawBubble = true; v.msg('那個黑色粗邊的圓圈是氣泡，不是細胞。蓋蓋玻片時從一邊斜斜放下，就比較不會有氣泡。'); }
+    if (a.spec === 'onion' && off < 0.15 && b <= 1 && a.obj === 40) { v.goal('center'); v.step(2); }
+    if (a.spec === 'onion' && off < 0.2) v.step(1);
+    animate();
+    if (a.spec === 'onion' && !st.sawBubble && a.obj >= 10 && b <= 1.5 && Math.hypot(a.bubble.x + a.ox, a.bubble.y + a.oy) < fov / 2) { st.sawBubble = true; v.msg('那個黑色粗邊的圓圈是氣泡，不是細胞。蓋蓋玻片時從一邊斜斜放下，就比較不會有氣泡。'); }
   };
   const move = (dx, dy, name) => {
-    const fov = L.fieldDiameterMM(a.obj), before = a.targetOffset();
+    sfx.play('click');
+    const fov = L.fieldDiameterMM(a.obj), before = a.spec === 'onion' ? a.targetOffset() : 0;
     a.ox += dx * fov * 0.07; a.oy += dy * fov * 0.07; sync();
+    if (a.spec !== 'onion') return;
     const after = a.targetOffset();
     if (after > before && before < 1.2) { st.wrongWay++; if (st.wrongWay >= 2) v.msg(`玻片往${name}，像卻往反方向跑：顯微鏡的像上下左右都顛倒。目標偏哪邊，玻片就往哪邊推。`); }
     else if (after < before) v.msg('');
   };
+  const SPEC_MSG = { onion: '洋蔥表皮（碘液染色）：一排排長方形的植物細胞，有細胞壁。', cheek: '口腔皮膜細胞（亞甲藍染色）：動物細胞沒有細胞壁，形狀不規則、扁平，細胞核染成深藍色。', elodea: '水蘊草葉片：綠色的小點是葉綠體。換到 40× 看，葉綠體會沿著細胞邊緣流動（細胞質流動）。' };
+  choice(v.ctl, { label: '玻片', options: [{ text: '洋蔥表皮', value: 'onion' }, { text: '口腔皮膜', value: 'cheek' }, { text: '水蘊草葉', value: 'elodea' }], value: 'onion', onChange: (k) => {
+    saved[a.spec] = [a.ox, a.oy]; a.spec = k;
+    if (saved[k]) [a.ox, a.oy] = saved[k];
+    sfx.play('clink'); sync(); v.msg(SPEC_MSG[k]);
+  } });
   choice(v.ctl, { label: '物鏡', options: [{ text: '4×', value: 4 }, { text: '10×', value: 10 }, { text: '40×', value: 40 }], value: 4, onChange: (o) => {
-    const prev = a.obj; a.obj = o; sync();
-    if (o === 40 && a.targetOffset() > 1) v.msg('目標不在視野裡了！換高倍之前，要先在低倍下把目標移到視野中央。', 'bad');
+    const prev = a.obj; a.obj = o; sync(); sfx.play('click');
+    if (a.spec === 'onion' && o === 40 && a.targetOffset() > 1) v.msg('目標不在視野裡了！換高倍之前，要先在低倍下把目標移到視野中央。', 'bad');
     else if (o > prev) v.msg('換到高倍：視野變小、變暗了。只轉細調節輪就好。');
   } });
   const coarse = slider(v.ctl, { label: '粗調節輪', min: 0, max: 100, value: st.coarse, step: 1, format: (x) => String(x), onInput: (x) => {
     if (a.obj === 40) {
-      a.cracked = true; a.refresh(); v.msg('啪！高倍物鏡離玻片很近，轉粗調節輪壓破了蓋玻片。高倍時只能用細調節輪。（已經幫你換一片新的）', 'bad');
+      a.cracked = true; a.refresh(); sfx.play('crack'); v.msg('啪！高倍物鏡離玻片很近，轉粗調節輪壓破了蓋玻片。高倍時只能用細調節輪。（已經幫你換一片新的）', 'bad');
       v.later(() => { a.cracked = false; a.refresh(); }, 2200);
       coarse.set(st.coarse); return;
     }
@@ -509,7 +619,8 @@ function buildScope(v) {
     el('span', {}), btn('玻片 ↓', () => move(0, 1, '下')), el('span', {})));
   sync();
   v.need('center', '用 40× 看清楚目標細胞（在視野中央、對準焦距）');
-  v.ask({ id: 'len', q: '用 10× 物鏡看：視野直徑 1.8 mm（藍色虛線），沿著虛線數一數排了幾個細胞，算出一個細胞的長度約為多少 µm？', unit: 'µm',
+  v.ask({ id: 'len', q: '用 10× 物鏡看洋蔥表皮：視野直徑 1.8 mm（藍色虛線），沿著虛線數一數排了幾個細胞，算出一個細胞的長度約為多少 µm？', unit: 'µm',
+    ready: () => (a.spec === 'onion' ? true : '換回洋蔥表皮的玻片再量。'),
     check: (x) => {
       const ok = within(x, Lmm * 1000, 0.15);
       if (ok) v.step(3);
@@ -529,7 +640,8 @@ const FOAM_MAX = 70; // 試管上方的空間（mm），超過就溢出來
 const FOAM = 'rgb(226,220,198)'; // 泡沫用淡米色：亮色、暗色背景上都看得到
 class Catalase extends Anim {
   constructor(p) { super(p, { height: 320, label: '水浴裡的試管和泡沫' }); this.timeScale = 4; this.cur = null; this.rack = []; this.T = 37; this.bub = []; }
-  start(m, T, again = false) { this.cur = { m, T, a: catalyst(m, T), t: 0, H: 0, done: false, again }; this.play(); }
+  // 切碎：表面積變大，接觸到雙氧水的酵素變多（倍數是示意）；二氧化錳本來就是粉末
+  start(m, T, again = false, minced = false) { const k = minced && m !== 'mno2' ? 1.6 : 1; this.cur = { m, T, a: catalyst(m, T) * k, t: 0, H: 0, done: false, again, minced: minced && m !== 'mno2' }; this.play(); }
   update(dt) {
     const c = this.cur;
     if (!c || c.done) return;
@@ -576,17 +688,19 @@ class Catalase extends Anim {
 
 function buildCatalase(v) {
   const a = v.anim(new Catalase(v.stage));
-  let m = 'liver', T = 37;
+  let m = 'liver', T = 37, minced = false;
   const st = { reused: false };
-  const t = v.table([{ h: '材料', f: (r) => MATERIALS[r.m] + (r.again ? '（再加一次）' : '') }, { h: '水浴溫度', f: (r) => `${r.T} ℃` }, { h: '60 秒的泡沫高度', f: (r) => (r.H > FOAM_MAX ? `> ${FOAM_MAX} mm（溢出）` : `${r.H} mm`) }]);
+  const t = v.table([{ h: '材料', f: (r) => MATERIALS[r.m] + (r.minced ? '（切碎）' : '') + (r.again ? '（再加一次）' : '') }, { h: '水浴溫度', f: (r) => `${r.T} ℃` }, { h: '60 秒的泡沫高度', f: (r) => (r.H > FOAM_MAX ? `> ${FOAM_MAX} mm（溢出）` : `${r.H} mm`) }]);
   const redraw = () => {
     const col = { liver: '#c0392b', potato: '#d68910', boiled: '#7f8c8d', mno2: 'var(--text)' };
-    const series = Object.keys(MATERIALS).map((k) => ({ pts: t.rows.filter((r) => r.m === k && !r.again).map((r) => ({ x: r.T, y: r.H })), color: col[k], label: SHORT[k] })).filter((s) => s.pts.length);
+    const series = Object.keys(MATERIALS).flatMap((k) => [false, true].map((mi) => ({ pts: t.rows.filter((r) => r.m === k && !r.again && !!r.minced === mi).map((r) => ({ x: r.T, y: r.H })), color: col[k], label: SHORT[k] + (mi ? '（碎）' : '') }))).filter((s) => s.pts.length);
     v.plot(svgPlot({ w: 420, h: 220, xmin: 0, xmax: 85, ymin: 0, ymax: FOAM_MAX, xticks: [0, 20, 37, 60, 80], yticks: [0, 20, 40, 60], xlabel: '溫度（℃）', ylabel: '泡沫高度（mm）', title: '泡沫高度與溫度（示意；空心圈表示溢出）', series }));
   };
   a.onDone = (c) => {
     const H = c.H > FOAM_MAX ? FOAM_MAX + 1 : Math.max(0, Math.round(c.H + (c.H > 1 ? rand(-1, 1) : 0)));
-    t.add({ m: c.m, T: c.T, H, again: c.again }); a.rack.push({ m: c.m, T: c.T, H }); redraw();
+    t.add({ m: c.m, T: c.T, H, again: c.again, minced: c.minced }); a.rack.push({ m: c.m, T: c.T, H }); redraw(); sfx.play(H > FOAM_MAX ? 'fizz' : 'click');
+    const cmp = t.rows.filter((r) => r.m === c.m && r.T === c.T && !r.again && r.minced !== c.minced);
+    if (cmp.length && !c.again) v.later(() => v.msg(`切碎的${MATERIALS[c.m]}泡沫比較${(c.minced ? H : cmp[0].H) > (c.minced ? cmp[0].H : H) ? '高' : '低'}：表面積越大，酵素和雙氧水接觸得越多。`), 1800);
     v.step(0);
     const rows = t.rows.filter((r) => !r.again);
     if (new Set(rows.filter((r) => r.m === 'liver').map((r) => r.T)).size >= 4 && rows.some((r) => r.m === 'boiled')) v.step(1);
@@ -596,10 +710,11 @@ function buildCatalase(v) {
   };
   choice(v.ctl, { label: '材料', options: Object.entries(MATERIALS).map(([k, n]) => ({ text: n, value: k })), value: 'liver', onChange: (x) => { m = x; } });
   choice(v.ctl, { label: '水浴', options: BATHS.map((x) => ({ text: `${x} ℃`, value: x })), value: 37, onChange: (x) => { T = x; a.T = x; a.refresh(); } });
+  toggle(v.ctl, { label: '把材料切碎（表面積變大）', value: false, onChange: (x) => { minced = x; } });
   v.ctl.append(el('div', { class: 'ctl-row' },
-    btn('加入並計時 60 秒', () => { if (a.cur && !a.cur.done) { v.msg('上一支試管還在計時。'); return; } a.start(m, T); v.msg(`2 mL 雙氧水（加一滴清潔劑讓氣體變成泡沫）＋${MATERIALS[m]}，放在 ${T} ℃ 的水浴……`); }, 'btn primary'),
+    btn('加入並計時 60 秒', () => { if (a.cur && !a.cur.done) { v.msg('上一支試管還在計時。'); return; } a.start(m, T, false, minced); sfx.play('pour'); v.msg(`2 mL 雙氧水（加一滴清潔劑讓氣體變成泡沫）＋${minced && m !== 'mno2' ? '切碎的' : ''}${MATERIALS[m]}，放在 ${T} ℃ 的水浴……`); }, 'btn primary'),
     btn('伸進帶火星的線香', () => { const c = a.cur; if (!c) { v.msg('先做一次反應。'); return; } v.msg(c.H > 8 ? '線香復燃了！冒出來的氣體是氧氣：2H₂O₂ → 2H₂O + O₂。' : '線香沒有復燃：這支試管幾乎沒有產生氧氣。', c.H > 8 ? 'good' : ''); if (c.H > 8) v.step(3); }),
-    btn('同一支試管再加 2 mL 雙氧水', () => { const c = a.cur; if (!c?.done) { v.msg('先完成一次 60 秒的反應。'); return; } a.start(c.m, c.T, true); })));
+    btn('同一支試管再加 2 mL 雙氧水', () => { const c = a.cur; if (!c?.done) { v.msg('先完成一次 60 秒的反應。'); return; } a.start(c.m, c.T, true, c.minced); sfx.play('pour'); })));
   v.read('過氧化氫酶：2H₂O₂ → 2H₂O + O₂。泡沫越高，60 秒內放出的氧氣越多，酵素活性越大。');
   redraw();
   const ready = () => {
@@ -638,7 +753,7 @@ class Leaf extends Anim {
   }
   render(ctx, W, H) {
     const c = this.c, cupX = W - Math.min(200, W * 0.45) - 10, cupW = Math.min(200, W * 0.45), top = 70, bot = H - 40;
-    const lx = cupX - 10 - (this.d / 40) * (cupX - 60);
+    const lx = cupX - 10 - (Math.min(this.d, 50) / 50) * (cupX - 60);
     // 燈與光
     if (this.on) { ctx.fillStyle = 'rgba(255,220,120,0.22)'; ctx.beginPath(); ctx.moveTo(lx + 16, 90); ctx.lineTo(cupX + cupW, top - 10); ctx.lineTo(cupX + cupW, bot); ctx.closePath(); ctx.fill(); }
     ctx.fillStyle = this.on ? '#f8d348' : c.surface2; ctx.strokeStyle = c.text2; ctx.lineWidth = 1.5;
@@ -657,7 +772,7 @@ class Leaf extends Anim {
       const y = bot - 8 - k.up * (bot - top - 14), x = cupX + k.x * cupW;
       ctx.fillStyle = k.up >= 1 ? '#3f9d4a' : '#2f7a3a'; ctx.beginPath(); ctx.ellipse(x, y, 9, 3.5, 0, 0, 7); ctx.fill();
     }
-    this.text(this.co2 ? '小蘇打水' : '清水（沒有 CO₂）', cupX + cupW / 2, top - 16, { size: 12, align: 'center', color: c.text2 });
+    this.text(this.co2 ? `${this.co2}% 小蘇打水` : '清水（沒有 CO₂）', cupX + cupW / 2, top - 16, { size: 12, align: 'center', color: c.text2 });
     this.text(`計時 ${f(this.min, 1)} 分鐘　浮起 ${this.floated()} / 10`, 12, 22, { size: 13, weight: 700, color: c.text });
     if (this.et50 != null) this.text(`ET50 = ${f(this.et50, 1)} 分鐘`, 12, 42, { size: 12, color: c.good });
     if (this.on) this.text('時間加速 ×60', 12, 60, { size: 11, color: c.warn });
@@ -666,27 +781,35 @@ class Leaf extends Anim {
 
 function buildLeaf(v) {
   const a = v.anim(new Leaf(v.stage));
-  let d = 20, co2 = true, lastResult = null;
-  const t = v.table([{ h: '燈距', f: (r) => `${r.d} cm` }, { h: '溶液', f: (r) => (r.co2 ? '小蘇打水' : '清水') }, { h: '相對光強度', f: (r) => f((20 / r.d) ** 2, 2) }, { h: 'ET50（分鐘）', f: (r) => (r.et50 == null ? `> ${LEAF_MAX}` : f(r.et50, 1)) }, { h: '速率 1/ET50', f: (r) => (r.et50 == null ? '≈ 0' : f(1 / r.et50, 3)) }]);
-  const redraw = () => v.plot(svgPlot({ w: 420, h: 220, xmin: 0, xmax: 4.2, ymin: 0, ymax: 0.3, xticks: [0, 1, 2, 3, 4], yticks: [0, 0.1, 0.2, 0.3], xlabel: '相對光強度（20 cm = 1）', ylabel: '1/ET50（每分鐘）', title: '光合作用速率與光強度（示意）', fmtY: (y) => y.toFixed(1),
-    series: [{ pts: t.rows.filter((r) => r.co2).map((r) => ({ x: (20 / r.d) ** 2, y: r.et50 ? 1 / r.et50 : 0 })), color: 'var(--good)', label: '小蘇打水' }, { pts: t.rows.filter((r) => !r.co2).map((r) => ({ x: (20 / r.d) ** 2, y: 0 })), color: 'var(--bad)', label: '清水' }].filter((s) => s.pts.length) }));
-  a.onHalf = (x) => { lastResult = x; v.msg(`第 5 片浮起來了：ET50 = ${f(x, 1)} 分鐘。按「記錄」。`, 'good'); v.step(1); };
+  let d = 20, co2 = 0.5, lastResult = null;
+  const sol = (c) => (c ? `${c}% 小蘇打水` : '清水');
+  const t = v.table([{ h: '燈距', f: (r) => `${r.d} cm` }, { h: '溶液', f: (r) => sol(r.co2) }, { h: '相對光強度', f: (r) => f((20 / r.d) ** 2, 2) }, { h: 'ET50（分鐘）', f: (r) => (r.et50 == null ? `> ${LEAF_MAX}` : f(r.et50, 1)) }, { h: '速率 1/ET50', f: (r) => (r.et50 == null ? '≈ 0' : f(1 / r.et50, 3)) }]);
+  const COLORS = { 0.2: 'var(--wave-3)', 0.5: 'var(--good)', 1: 'var(--wave)' };
+  const redraw = () => {
+    const xmax = Math.max(4.2, ...t.rows.map((r) => (20 / r.d) ** 2 * 1.05)), ymax = Math.max(0.3, ...t.rows.filter((r) => r.et50).map((r) => 1.15 / r.et50));
+    const series = [0.2, 0.5, 1].map((c) => ({ pts: t.rows.filter((r) => r.co2 === c).map((r) => ({ x: (20 / r.d) ** 2, y: r.et50 ? 1 / r.et50 : 0 })), color: COLORS[c], label: `${c}%` }));
+    series.push({ pts: t.rows.filter((r) => !r.co2).map((r) => ({ x: (20 / r.d) ** 2, y: 0 })), color: 'var(--bad)', label: '清水' });
+    v.plot(svgPlot({ w: 420, h: 220, xmin: 0, xmax, ymin: 0, ymax, xticks: Array.from({ length: Math.floor(xmax) + 1 }, (_, i) => i), yticks: [0, 0.1, 0.2, 0.3, 0.4, 0.5].filter((y) => y <= ymax), xlabel: '相對光強度（20 cm = 1）', ylabel: '1/ET50（每分鐘）', title: '光合作用速率與光強度（示意）', fmtY: (y) => y.toFixed(1), series: series.filter((x) => x.pts.length) }));
+  };
+  a.onHalf = (x) => { lastResult = x; v.msg(`第 5 片浮起來了：ET50 = ${f(x, 1)} 分鐘。按「記錄」。`, 'good'); v.step(1); sfx.play('ding'); };
   a.onEnd = () => { if (a.et50 == null) { lastResult = null; v.msg(`${LEAF_MAX} 分鐘過去了，葉盤${a.floated() ? '只浮起幾片' : '都沒有浮起來'}。記錄「> ${LEAF_MAX}」。`); } };
-  choice(v.ctl, { label: '燈距', options: [10, 15, 20, 30, 40].map((x) => ({ text: `${x} cm`, value: x })), value: 20, onChange: (x) => { d = x; if (!a.on) a.setup(d, co2); } });
-  choice(v.ctl, { label: '溶液', options: [{ text: '小蘇打水', value: true }, { text: '清水（對照）', value: false }], value: true, onChange: (x) => { co2 = x; if (!a.on) a.setup(d, co2); } });
+  slider(v.ctl, { label: '燈距', min: 5, max: 50, value: 20, step: 1, format: (x) => `${x} cm（光強度 ${f((20 / x) ** 2, 2)}）`, onInput: (x) => { d = x; if (!a.on) a.setup(d, co2); } });
+  choice(v.ctl, { label: '溶液', options: [{ text: '清水（對照）', value: 0 }, { text: '0.2%', value: 0.2 }, { text: '0.5%', value: 0.5 }, { text: '1% 小蘇打', value: 1 }], value: 0.5, onChange: (x) => { co2 = x; if (!a.on) a.setup(d, co2); } });
   v.ctl.append(el('div', { class: 'ctl-row' },
-    btn('開燈計時', () => { if (a.on) return; a.setup(d, co2); a.on = true; a.play(); lastResult = undefined; v.msg('燈亮了。葉片開始進行光合作用……'); v.step(0); }, 'btn primary'),
+    btn('開燈計時', () => { if (a.on) return; a.setup(d, co2); a.on = true; a.play(); lastResult = undefined; sfx.play('click'); v.msg('燈亮了。葉片開始進行光合作用……'); v.step(0); }, 'btn primary'),
     btn('記錄', () => {
       if (lastResult === undefined && a.on) { v.msg('還沒有一半的葉盤浮起來，再等一下。'); return; }
       if (lastResult === undefined) { v.msg('先開燈做一次。'); return; }
       t.add({ d: a.d, co2: a.co2, et50: lastResult }); lastResult = undefined; redraw();
-      const R = t.rows; if (new Set(R.filter((r) => r.co2 && r.et50).map((r) => r.d)).size >= 3 && R.some((r) => !r.co2)) { v.step(2); v.step(3); }
+      if (ready() === true) { v.step(2); v.step(3); }
     })));
-  v.read('葉盤浮起 ← 葉肉的細胞間隙充滿光合作用產生的氧氣。一半浮起的時間 ET50 越短，速率越快。');
+  v.read('葉盤浮起 ← 葉肉的細胞間隙充滿光合作用產生的氧氣。一半浮起的時間 ET50 越短，速率越快。燈距可以自由調，小蘇打的濃度也可以改。');
   redraw();
   const ready = () => {
-    const n = new Set(t.rows.filter((r) => r.co2 && r.et50).map((r) => r.d)).size;
-    if (n < 3) return `小蘇打水至少做 3 種燈距（目前 ${n} 種）。`;
+    const byC = {};
+    for (const r of t.rows) if (r.co2 && r.et50) (byC[r.co2] ??= new Set()).add(r.d);
+    const n = Math.max(0, ...Object.values(byC).map((x) => x.size));
+    if (n < 3) return `同一種小蘇打濃度，至少做 3 種燈距（目前最多 ${n} 種）。`;
     if (!t.rows.some((r) => !r.co2)) return '還缺對照組：清水（沒有 CO₂）。';
     return true;
   };
@@ -700,7 +823,28 @@ function buildLeaf(v) {
 const VP = 6, VS = 3.5, KM_PER_S = 1 / (1 / VS - 1 / VP); // S − P 每 1 秒約對應 8.4 km
 const REGION = 160, WIN = 40;                            // 地圖 160 km 見方；地震圖 0～40 秒
 class Quake extends Anim {
-  constructor(p, cfg) { super(p, { height: 470, label: '地圖與三個測站的地震圖', still: true }); Object.assign(this, cfg); }
+  constructor(p, cfg) {
+    super(p, { height: 470, label: '地圖與三個測站的地震圖（可以直接拖動 P、S 游標）', still: true });
+    Object.assign(this, cfg);
+    // 在地震圖上按住拖：沒有游標就先放 P、再放 S；已經有了就移動比較近的那一條
+    let drag = null;
+    const at = (e) => {
+      const L0 = this.layS; if (!L0) return null;
+      const r = this.canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, { seis, rowH } = L0;
+      if (x < seis.x || x > seis.x + seis.w || y < seis.y || y > seis.y + seis.h) return null;
+      return { i: clamp(Math.floor((y - seis.y) / rowH), 0, 2), tt: clamp(Math.round(((x - seis.x - 8) / (seis.w - 16)) * WIN * 10) / 10, 0, WIN) };
+    };
+    this.canvas.addEventListener('pointerdown', (e) => {
+      const p0 = at(e); if (!p0) return;
+      const st = this.stations[p0.i];
+      const key = st.mp == null ? 'mp' : st.ms == null ? 'ms' : Math.abs(st.mp - p0.tt) <= Math.abs(st.ms - p0.tt) ? 'mp' : 'ms';
+      drag = { i: p0.i, key }; this.canvas.setPointerCapture(e.pointerId);
+      st[key] = p0.tt; this.sel = p0.i; this.onMarker?.(p0.i); this.refresh();
+    });
+    this.canvas.addEventListener('pointermove', (e) => { if (!drag) return; const p0 = at(e); if (!p0) return; this.stations[drag.i][drag.key] = p0.tt; this.onMarker?.(drag.i); this.refresh(); });
+    const end = () => { drag = null; };
+    this.canvas.addEventListener('pointerup', end); this.canvas.addEventListener('pointercancel', end);
+  }
   layout(W, H) {
     if (W >= 640) { const s = Math.min(320, H - 40); return { map: { x: 12, y: 26, s }, seis: { x: s + 40, y: 12, w: W - s - 52, h: H - 24 } }; }
     const s = Math.min(W - 24, 250);
@@ -734,6 +878,7 @@ class Quake extends Anim {
     if (this.reveal) { const [x, y] = M(this.epi.x, this.epi.y); ctx.fillStyle = '#e34948'; ctx.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 5 : 12, a = -Math.PI / 2 + (k * Math.PI) / 5; ctx.lineTo(x + r * Math.cos(a), y + r * Math.sin(a)); } ctx.fill(); this.text('震央', x + 12, y - 8, { size: 12, weight: 700, color: '#e34948', bg: true }); }
     // 三站的地震圖（時間從地震前開始算）
     const rowH = seis.h / 3, X = (t) => seis.x + 8 + (t / WIN) * (seis.w - 16);
+    this.layS = { seis, rowH };
     this.stations.forEach((st, i) => {
       const y0 = seis.y + rowH * i + rowH / 2 + 4, amp = rowH * 0.36;
       if (i === this.sel) { ctx.fillStyle = 'rgba(42,120,214,0.08)'; ctx.fillRect(seis.x, seis.y + rowH * i + 2, seis.w, rowH - 4); }
@@ -750,7 +895,7 @@ class Quake extends Anim {
         this.text(lab, x + 3, y0 - amp + 6, { size: 11, weight: 700, color: col });
       }
     });
-    this.text('時間：秒（從 08:00:00 起算）', seis.x + seis.w - 4, seis.y + 12, { size: 11, align: 'right', color: c.muted });
+    this.text('秒（從 08:00:00 起）・可直接拖游標', seis.x + seis.w - 4, seis.y + 12, { size: 11, align: 'right', color: c.muted });
   }
 }
 
@@ -769,7 +914,8 @@ function buildQuake(v) {
   const t = v.table([{ h: '測站', k: 'name' }, { h: 'P 波到達（s）', f: (r) => f(r.p, 1) }, { h: 'S 波到達（s）', f: (r) => f(r.s, 1) }, { h: 'S − P（s）', f: (r) => f(r.s - r.p, 1) }, { h: '距離（km）', f: (r) => (distOK ? f((r.s - r.p) * KM_PER_S, 0) : '？') }]);
   const sync = () => { const st = stations[a.sel]; a.refresh(); v.read(`${st.name} 站：P 游標 <b>${st.mp == null ? '—' : f(st.mp) + ' s'}</b>　S 游標 <b>${st.ms == null ? '—' : f(st.ms) + ' s'}</b>　S − P = <b>${st.mp == null || st.ms == null ? '—' : f(st.ms - st.mp) + ' s'}</b>`); };
   let pS, sS;
-  choice(v.ctl, { label: '測站', options: stations.map((s, i) => ({ text: `${s.name} 站`, value: i })), value: 0, onChange: (i) => { a.sel = i; pS.set(stations[i].mp ?? 0); sS.set(stations[i].ms ?? 0); sync(); } });
+  const stC = choice(v.ctl, { label: '測站', options: stations.map((s, i) => ({ text: `${s.name} 站`, value: i })), value: 0, onChange: (i) => { a.sel = i; pS.set(stations[i].mp ?? 0); sS.set(stations[i].ms ?? 0); sync(); } });
+  a.onMarker = (i) => { stC.set(i); pS.set(stations[i].mp ?? 0); sS.set(stations[i].ms ?? 0); sync(); };
   pS = slider(v.ctl, { label: 'P 波游標', min: 0, max: WIN, value: 0, step: 0.1, format: (x) => `${x.toFixed(1)} s`, onInput: (x) => { stations[a.sel].mp = x; sync(); } });
   sS = slider(v.ctl, { label: 'S 波游標', min: 0, max: WIN, value: 0, step: 0.1, format: (x) => `${x.toFixed(1)} s`, onInput: (x) => { stations[a.sel].ms = x; sync(); } });
   const drawCircles = () => { a.circles = t.rows.map((r) => ({ i: stations.findIndex((s) => s.name === r.name), r: (r.s - r.p) * KM_PER_S })); a.refresh(); };
@@ -945,27 +1091,28 @@ function buildCloud(v) {
 
 // ── 地科：放射性衰變與定年 ──────────────────────────────────────────
 class Decay extends Anim {
-  constructor(p, half) { super(p, { height: 300, label: '400 個不穩定的原子' }); this.timeScale = 30; this.half = half; this.reset(); }
-  reset() { this.atoms = new Uint8Array(400).fill(1); this.flash = new Float32Array(400); this.min = 0; this.run = false; this.acc = 0; this.n = 400; this.refresh?.(); }
+  constructor(p, half) { super(p, { height: 320, label: '不穩定的原子一顆顆衰變' }); this.timeScale = 30; this.half = half; this.N0 = 400; this.reset(); }
+  reset(N0 = this.N0) { this.N0 = N0; this.atoms = new Uint8Array(N0).fill(1); this.flash = new Float32Array(N0); this.min = 0; this.run = false; this.acc = 0; this.n = N0; this.refresh?.(); }
   update(dt) {
-    for (let i = 0; i < 400; i++) if (this.flash[i] > 0) this.flash[i] -= dt / 30;
+    for (let i = 0; i < this.N0; i++) if (this.flash[i] > 0) this.flash[i] -= dt / 30;
     if (!this.run) return;
     this.acc += dt / 60;
     const step = 0.05, p = 1 - Math.pow(2, -step / this.half); // 每個原子在每 0.05 分鐘內衰變的機率都一樣
     while (this.acc >= step) {
       this.acc -= step; this.min += step;
-      for (let i = 0; i < 400; i++) if (this.atoms[i] && Math.random() < p) { this.atoms[i] = 0; this.flash[i] = 1; this.n--; }
+      for (let i = 0; i < this.N0; i++) if (this.atoms[i] && Math.random() < p) { this.atoms[i] = 0; this.flash[i] = 1; this.n--; }
     }
-    if (this.n === 0) this.run = false;
+    if (this.n === 0) { this.run = false; this.onEmpty?.(); }
   }
   render(ctx, W, H) {
-    const c = this.c, s = Math.min((W - 24) / 20, (H - 60) / 20), x0 = (W - s * 20) / 2, y0 = 44;
-    for (let i = 0; i < 400; i++) {
-      const x = x0 + (i % 20) * s + s / 2, y = y0 + Math.floor(i / 20) * s + s / 2;
+    const c = this.c, side = Math.round(Math.sqrt(this.N0)), s = Math.min((W - 24) / side, (H - 64) / side), x0 = (W - s * side) / 2, y0 = 48;
+    for (let i = 0; i < this.N0; i++) {
+      const x = x0 + (i % side) * s + s / 2, y = y0 + Math.floor(i / side) * s + s / 2;
       ctx.fillStyle = this.atoms[i] ? c.accent : this.flash[i] > 0 ? '#f0b429' : c.border;
-      ctx.beginPath(); ctx.arc(x, y, s * 0.36, 0, 7); ctx.fill();
+      if (s >= 5) { ctx.beginPath(); ctx.arc(x, y, s * 0.36, 0, 7); ctx.fill(); } else ctx.fillRect(x - s * 0.4, y - s * 0.4, s * 0.8, s * 0.8);
     }
-    this.text(`經過 ${f(this.min, 1)} 分鐘　母元素剩 ${this.n} 個、子元素 ${400 - this.n} 個`, 12, 22, { size: 13, weight: 700, color: c.text });
+    this.text(`經過 ${f(this.min, 1)} 分鐘　母元素剩 ${this.n} 個、子元素 ${this.N0 - this.n} 個`, 12, 22, { size: 13, weight: 700, color: c.text });
+    this.text(`母元素占 ${f((this.n / this.N0) * 100, 0)}%`, 12, 40, { size: 12, color: c.text2 });
     if (this.run) this.text('時間加速（1 秒 = 0.5 分鐘）', W - 12, 22, { size: 11, align: 'right', color: c.warn });
   }
 }
@@ -973,30 +1120,33 @@ class Decay extends Anim {
 function buildDecay(v) {
   const half = pick1([3, 4, 5, 6]);
   const a = v.anim(new Decay(v.stage, half));
-  const t = v.table([{ h: '時間（分鐘）', f: (r) => f(r.t, 1) }, { h: '母元素 N', k: 'N' }, { h: 'N ÷ 400', f: (r) => f(r.N / 400, 2) }]);
+  const t = v.table([{ h: '時間（分鐘）', f: (r) => f(r.t, 1) }, { h: '母元素 N', k: 'N' }, { h: 'N ÷ N₀', f: (r) => f(r.N / a.N0, 2) }]);
   const redraw = () => {
-    const series = [{ fn: () => 200, color: 'var(--muted)', dash: true }, { fn: () => 100, color: 'var(--muted)', dash: true }, { pts: t.rows.map((r) => ({ x: r.t, y: r.N })), color: 'var(--accent)' }];
-    if (t.rows.length >= 3) { const h = L.fitHalfLife(t.rows); if (h > 0 && Number.isFinite(h)) series.push({ fn: (x) => 400 * Math.pow(2, -x / h), color: 'var(--wave-2)' }); }
+    const N0 = a.N0, ymax = N0 * 1.05;
+    const series = [{ fn: () => N0 / 2, color: 'var(--muted)', dash: true }, { fn: () => N0 / 4, color: 'var(--muted)', dash: true }, { pts: t.rows.map((r) => ({ x: r.t, y: r.N })), color: 'var(--accent)' }];
+    if (t.rows.length >= 3) { const h = L.fitHalfLife(t.rows); if (h > 0 && Number.isFinite(h)) series.push({ fn: (x) => N0 * Math.pow(2, -x / h), color: 'var(--wave-2)' }); }
     const xmax = Math.max(10, Math.ceil((t.rows.at(-1)?.t ?? 0) / 5) * 5 + 5);
-    v.plot(svgPlot({ w: 420, h: 220, xmin: 0, xmax, ymin: 0, ymax: 420, xticks: Array.from({ length: xmax / 5 + 1 }, (_, i) => i * 5), yticks: [0, 100, 200, 300, 400], xlabel: '時間（分鐘）', ylabel: '母元素 N', title: '衰變曲線（虛線：剩一半、剩四分之一）', series }));
+    v.plot(svgPlot({ w: 420, h: 220, xmin: 0, xmax, ymin: 0, ymax, xticks: Array.from({ length: xmax / 5 + 1 }, (_, i) => i * 5), yticks: [0, 0.25, 0.5, 0.75, 1].map((k) => Math.round(k * N0)), xlabel: '時間（分鐘）', ylabel: '母元素 N', title: '衰變曲線（虛線：剩一半、剩四分之一）', series }));
   };
-  const runBtn = btn('開始', () => { a.run = !a.run; runBtn.textContent = a.run ? '暫停' : '繼續'; a.play(); v.step(0); }, 'btn primary');
+  const runBtn = btn('開始', () => { a.run = !a.run; runBtn.textContent = a.run ? '暫停' : '繼續'; a.play(); sfx.play('click'); v.step(0); }, 'btn primary');
+  a.onEmpty = () => { runBtn.textContent = '開始'; };
+  choice(v.ctl, { label: '原子數', options: [100, 400, 2500].map((n) => ({ text: `${n} 個`, value: n })), value: 400, onChange: (n) => { a.reset(n); runBtn.textContent = '開始'; t.set([]); redraw(); v.msg(n === 100 ? '原子少，曲線會比較「抖」：衰變是隨機的，數量越少，統計誤差越大。' : n === 2500 ? '原子多，曲線很平滑：大量原子的統計結果很穩定。' : '400 個原子。'); } });
   v.ctl.append(el('div', { class: 'ctl-row' }, runBtn,
     btn('記錄', () => {
       const tm = Math.round(a.min * 10) / 10;
       if (t.rows.some((r) => Math.abs(r.t - tm) < 0.05)) { v.msg('這個時間已經記錄過了。'); return; }
-      t.add({ t: tm, N: a.n }); redraw(); v.step(1);
-      if (t.rows.length >= 6 && Math.min(...t.rows.map((r) => r.N)) <= 100) v.step(2);
+      t.add({ t: tm, N: a.n }); redraw(); v.step(1); sfx.play('click');
+      if (t.rows.length >= 6 && Math.min(...t.rows.map((r) => r.N)) <= a.N0 / 4) v.step(2);
     }),
-    btn('重來', () => { a.reset(); runBtn.textContent = '開始'; t.set([]); redraw(); v.msg('新的 400 個原子（同一種同位素）。'); }, 'btn ghost')));
-  v.read('這是一種虛構的同位素 X（半衰期以分鐘計），讓你在幾十秒內看完好幾個半衰期。');
+    btn('重來', () => { a.reset(); runBtn.textContent = '開始'; t.set([]); redraw(); v.msg('新的一批原子（同一種同位素）。'); }, 'btn ghost')));
+  v.read('這是一種虛構的同位素 X（半衰期以分鐘計），讓你在幾十秒內看完好幾個半衰期。原子數可以改：數量越少，曲線越不規則。');
   redraw();
   v.ask({ id: 'half', q: '從你的數據求出同位素 X 的半衰期 ＝ ？', unit: '分鐘',
-    ready: () => { if (t.rows.length < 6) return `至少記錄 6 筆（目前 ${t.rows.length} 筆）。`; if (Math.min(...t.rows.map((r) => r.N)) > 100) return '要記到母元素剩不到 100 個（超過兩個半衰期）。'; return true; },
+    ready: () => { if (t.rows.length < 6) return `至少記錄 6 筆（目前 ${t.rows.length} 筆）。`; if (Math.min(...t.rows.map((r) => r.N)) > a.N0 / 4) return '要記到母元素剩不到四分之一（超過兩個半衰期）。'; return true; },
     check: (x) => {
       const h = L.fitHalfLife(t.rows), ok = within(x, h, 0.12) || within(x, half, 0.12);
       if (ok) v.step(3);
-      return ok ? { ok, msg: `對！你的數據擬合出 ${f(h, 1)} 分鐘，真正的半衰期是 ${half} 分鐘。每個原子何時衰變是隨機的，所以每次的數據都會有一點不同。` } : { ok, msg: '找 N 從 400 降到 200 的時間；再檢查 200 → 100 是不是也差不多。' };
+      return ok ? { ok, msg: `對！你的數據擬合出 ${f(h, 1)} 分鐘，真正的半衰期是 ${half} 分鐘。每個原子何時衰變是隨機的，所以每次的數據都會有一點不同。` } : { ok, msg: '找 N 降到一半的時間；再檢查從一半降到四分之一是不是也差不多。' };
     } });
   v.pick({ id: 'age', q: '一塊岩石裡，某放射性母元素與它衰變成的子元素數目比是 1 : 7（形成時沒有子元素）。岩石形成後經過了幾個半衰期？', options: ['3 個', '7 個', '8 個', '1/8 個'], answer: 0,
     why: '母元素占全部的 1/(1+7) = 1/8 = (1/2)³，所以經過 3 個半衰期。年齡 = 3 × 半衰期。' });

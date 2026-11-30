@@ -53,11 +53,15 @@ export function catalaseActivity(T, material = 'liver') {
   const at37 = 1 / (1 + Math.exp((37 - 48) / 3));
   return Math.max(0, (vmax * rise * denat) / at37 * 0.9);
 }
-/** 葉盤浮起的速率（片／分鐘，示意）：光強度 ∝ 1/d²，會飽和；沒有小蘇打（CO₂）幾乎不進行。 */
-export function leafRate(dcm, co2 = true) {
-  if (!co2) return 0.02;
+/**
+ * 葉盤浮起的速率（片／分鐘，示意）：光強度 ∝ 1/d²（點光源）並且會飽和；CO₂ 由小蘇打（NaHCO₃）提供，濃度越高越快、也會飽和。
+ * co2：小蘇打濃度（%）；true = 0.5%、false = 0（清水）。兩個限制因子用相乘簡化。
+ */
+export function leafRate(dcm, co2 = 0.5) {
+  const c = co2 === true ? 0.5 : co2 === false ? 0 : co2;
+  if (c <= 0) return 0.02;
   const I = (20 / dcm) ** 2;                                 // 以 20 cm 為 1
-  return 1.2 * I / (1 + I * 0.6);
+  return ((1.2 * I) / (1 + I * 0.6)) * ((c / (c + 0.25)) / (0.5 / 0.75));
 }
 
 // ── 地科 ──────────────────────────────────────────────────────────
